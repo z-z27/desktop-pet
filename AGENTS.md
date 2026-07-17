@@ -1,0 +1,60 @@
+# DesktopPet agent guide
+
+## Required reading
+
+Before changing the repository:
+
+1. Read PROJECT_PLAN.md, which is the repository planning baseline.
+2. Read README.md and ROADMAP.md.
+3. Read docs/architecture.md and any applicable ADR.
+4. Inspect the existing implementation and tests before creating new modules.
+
+## Frozen baseline
+
+- Platform: Windows 11
+- Godot: 4.7-stable .NET x86_64
+- Godot C# SDK: Godot.NET.Sdk 4.7.0
+- .NET SDK: 10.0.301 x64
+- Target framework: net10.0
+- C# language version: 12.0
+- Architecture: modular monolith
+- Dependencies must be stable releases at the versions in Directory.Packages.props.
+
+Do not upgrade a frozen version or add a preview dependency as part of another task.
+
+## Architecture boundaries
+
+- Presentation may depend on Application and the Infrastructure composition root.
+- Application may depend on Domain.
+- Infrastructure may implement contracts owned by Application or Domain.
+- Domain must not depend on Godot, HTTP, databases, Serilog, or operating-system APIs.
+- AI output must never directly operate the window, animation frames, storage, or system capabilities.
+
+## Security and scope
+
+- Never commit API keys, tokens, passwords, Authorization headers, or user credentials.
+- Ordinary configuration must contain only non-sensitive defaults and credential references.
+- Logs must not contain credentials or complete chat content by default.
+- Do not implement AI, SQLite, animation, memory, or product behavior unless the active milestone explicitly requests it.
+- Do not delete or skip a failing test to make a build pass.
+- Do not silently widen a milestone.
+
+## Verification commands
+
+Run these from the repository root:
+
+    pwsh ./scripts/check-environment.ps1
+    pwsh ./scripts/restore.ps1
+    pwsh ./scripts/bootstrap.ps1
+    pwsh ./scripts/build.ps1
+    pwsh ./scripts/test.ps1
+    pwsh ./scripts/godot-smoke.ps1
+    pwsh ./scripts/export-windows.ps1
+    pwsh ./scripts/package-portable.ps1
+
+For a Godot smoke load on a clean checkout, use GODOT_BIN when the executable does not have the short name godot:
+
+    & $env:GODOT_BIN --headless --path . --build-solutions --quit-after 600
+    & $env:GODOT_BIN --headless --path . --quit-after 2
+
+Every completed task must report changed files, command results, known limitations, and manual verification steps.

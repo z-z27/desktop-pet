@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>DesktopPet M0 static placeholder</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9f8cff"/>
+      <stop offset="1" stop-color="#6655c7"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="256" cy="444" rx="150" ry="24" fill="#17142e" opacity="0.18"/>
+  <path d="M142 177 L176 77 L229 160 Z" fill="#6b58c8" stroke="#332b68" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M370 177 L336 77 L283 160 Z" fill="#6b58c8" stroke="#332b68" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M159 151 C193 119 319 119 353 151 C400 196 409 336 355 397 C310 448 202 448 157 397 C103 336 112 196 159 151 Z" fill="url(#body)" stroke="#332b68" stroke-width="14"/>
+  <path d="M182 112 L191 151 L220 143 Z" fill="#d6ceff"/>
+  <path d="M330 112 L321 151 L292 143 Z" fill="#d6ceff"/>
+  <ellipse cx="207" cy="261" rx="24" ry="30" fill="#28224f"/>
+  <ellipse cx="305" cy="261" rx="24" ry="30" fill="#28224f"/>
+  <circle cx="198" cy="251" r="8" fill="#ffffff"/>
+  <circle cx="296" cy="251" r="8" fill="#ffffff"/>
+  <path d="M244 307 Q256 319 268 307" fill="none" stroke="#28224f" stroke-width="10" stroke-linecap="round"/>
+  <path d="M256 317 Q236 342 215 325" fill="none" stroke="#28224f" stroke-width="9" stroke-linecap="round"/>
+  <path d="M256 317 Q276 342 297 325" fill="none" stroke="#28224f" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="166" cy="309" rx="25" ry="13" fill="#f3a6d5" opacity="0.7"/>
+  <ellipse cx="346" cy="309" rx="25" ry="13" fill="#f3a6d5" opacity="0.7"/>
+  <path d="M184 411 Q199 375 224 413" fill="#51449e" stroke="#332b68" stroke-width="10" stroke-linecap="round"/>
+  <path d="M288 413 Q313 375 328 411" fill="#51449e" stroke="#332b68" stroke-width="10" stroke-linecap="round"/>
+</svg>
+

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>DesktopPet.Application</AssemblyName>
+    <RootNamespace>DesktopPet.Application</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Domain/DesktopPet.Domain.csproj" />
+  </ItemGroup>
+</Project>
+
