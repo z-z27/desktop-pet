@@ -1,4 +1,4 @@
-# M0 build and release workflow
+# M0/M1 build and release workflow
 
 ## Commands
 
@@ -34,5 +34,4 @@ package-portable.ps1 stages the Godot export, README, non-sensitive appsettings.
 
 The package intentionally excludes user data, logs, databases, test output, NuGet caches, and Git metadata. LICENSE and THIRD_PARTY_NOTICES.md are included automatically when those project-level files are added in a later productization task.
 
-M0 proves reproducible packaging and startup. Final product licensing, notices, code signing, polished resources, and clean-machine acceptance remain later productization work.
-
+M0 proves reproducible packaging and startup. M1 keeps the same packaging boundary while adding the transparent native shell; its Windows 11 behaviors require the separate manual acceptance checklist. Final product licensing, notices, code signing, polished resources, and clean-machine release acceptance remain later productization work.

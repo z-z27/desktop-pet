@@ -1,4 +1,6 @@
+using DesktopPet.Application.Windowing;
 using DesktopPet.Infrastructure.Configuration;
+using DesktopPet.Infrastructure.Windowing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
@@ -23,6 +25,8 @@ public static class RuntimeBootstrap
 
         var logDirectory = RuntimePaths.GetLogDirectory();
         Directory.CreateDirectory(logDirectory);
+        var configurationDirectory = RuntimePaths.GetConfigurationDirectory();
+        Directory.CreateDirectory(configurationDirectory);
 
         var retainedFileCountLimit = Math.Clamp(
             settings.Logging.RetainedFileCountLimit,
@@ -49,10 +53,15 @@ public static class RuntimeBootstrap
                 .AddSingleton<IConfiguration>(configuration)
                 .AddSingleton(settings)
                 .AddSingleton<ILogger>(logger)
+                .AddSingleton<IWindowPlacementStore>(
+                    new JsonWindowPlacementStore(
+                        RuntimePaths.GetWindowPlacementFilePath()))
+                .AddSingleton<IWindowVisibilityController,
+                    WindowsWindowVisibilityController>()
                 .BuildServiceProvider();
 
             logger.Information(
-                "DesktopPet runtime host initialized with non-sensitive M0 configuration.");
+                "DesktopPet runtime host initialized with non-sensitive M1 configuration.");
 
             return new RuntimeHost(configuration, settings, logger, services);
         }
@@ -73,4 +82,3 @@ public static class RuntimeBootstrap
             : LogEventLevel.Information;
     }
 }
-

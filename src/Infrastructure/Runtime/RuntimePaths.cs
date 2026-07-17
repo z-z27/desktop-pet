@@ -20,5 +20,14 @@ public static class RuntimePaths
     {
         return Path.Combine(GetApplicationDataDirectory(), "logs");
     }
-}
 
+    public static string GetConfigurationDirectory()
+    {
+        return Path.Combine(GetApplicationDataDirectory(), "config");
+    }
+
+    public static string GetWindowPlacementFilePath()
+    {
+        return Path.Combine(GetConfigurationDirectory(), "window-placement.json");
+    }
+}

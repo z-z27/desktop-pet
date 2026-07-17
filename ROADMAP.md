@@ -2,7 +2,7 @@
 
 ## M0 — Repository and engineering foundation
 
-Status: complete and locally verified on 2026-07-17.
+Status: complete, locally verified, manually accepted, and confirmed by hosted CI on 2026-07-17.
 
 - [x] Freeze Godot, .NET, C#, and NuGet versions.
 - [x] Establish the modular-monolith project layout.
@@ -19,12 +19,21 @@ Status: complete and locally verified on 2026-07-17.
 - [x] Add a static default placeholder visual without animation.
 - [x] Export, package, audit, and launch the Portable layout.
 
-The first hosted CI run remains an external verification step after the repository is pushed to GitHub. The same workflow commands pass locally.
-
 ## M1 — Windows transparent desktop-pet shell
 
-Not started. This milestone is intentionally outside the current task.
+Status: complete; automated verification and Windows 11 manual acceptance passed on 2026-07-17.
+
+- [x] Enable transparent, borderless, fixed-size, always-on-top window mode.
+- [x] Add native dragging and placeholder-shaped mouse passthrough.
+- [x] Add a Windows tray menu with Show, Hide, and Exit.
+- [x] Use a validated Windows visibility adapter because Godot cannot hide its root window.
+- [x] Guarantee close-to-tray only when a functional tray exit path exists.
+- [x] Persist a display identifier and normalized position as non-sensitive JSON.
+- [x] Clamp to the current display's taskbar-aware usable area.
+- [x] Recover to the primary display when saved placement is missing or invisible.
+- [x] Add unit tests, Godot headless smoke coverage, ADR-005, and an acceptance checklist.
+- [x] Complete [Windows 11 manual acceptance](docs/windows-11-m1-acceptance.md).
 
 ## M2 and later
 
-Not started. Animation, domain behavior, chat, model providers, SQLite, memory, onboarding, product packaging, and release work remain governed by PROJECT_PLAN.md and must be delivered in separate milestones.
+Not started. Animation, domain behavior, chat, model providers, SQLite, memory, onboarding, productization, and release-candidate work remain governed by PROJECT_PLAN.md and must be delivered in separate milestones.

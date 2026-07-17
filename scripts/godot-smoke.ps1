@@ -56,7 +56,6 @@ Invoke-GodotChecked -Arguments @(
     $repositoryRoot,
     "--quit-after",
     "2"
-) -RequiredText "DesktopPet M0 main scene loaded."
+) -RequiredText "DesktopPet M1 transparent shell loaded."
 
 Write-Host "Godot smoke validation completed."
-

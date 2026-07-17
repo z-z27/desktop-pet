@@ -44,6 +44,12 @@ public sealed class ProjectBaselineTests
         Assert.EndsWith(
             Path.Combine("DesktopPet", "logs"),
             RuntimePaths.GetLogDirectory());
+        Assert.EndsWith(
+            Path.Combine("DesktopPet", "config"),
+            RuntimePaths.GetConfigurationDirectory());
+        Assert.EndsWith(
+            Path.Combine("DesktopPet", "config", "window-placement.json"),
+            RuntimePaths.GetWindowPlacementFilePath());
     }
 
     [Fact]
