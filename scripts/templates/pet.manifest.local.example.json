@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "local_pet",
+  "display_name": "Local Live2D Pet",
+  "version": "1.0.0",
+  "runtime": {
+    "kind": "live2d_cubism",
+    "model_file": "YourModel.model3.json"
+  },
+  "visual": {
+    "default_height": 300,
+    "facing_direction": "front",
+    "pivot": "feet_center",
+    "bubble_anchor": {
+      "x": 0.0,
+      "y": -0.9
+    }
+  },
+  "parameters": {
+    "angle_x": "ParamAngleX",
+    "angle_y": "ParamAngleY",
+    "angle_z": "ParamAngleZ",
+    "body_angle_x": "ParamBodyAngleX",
+    "eye_l_open": "ParamEyeLOpen",
+    "eye_r_open": "ParamEyeROpen",
+    "eye_ball_x": "ParamEyeBallX",
+    "eye_ball_y": "ParamEyeBallY",
+    "mouth_open": "ParamMouthOpenY",
+    "mouth_form": "ParamMouthForm",
+    "breath": "ParamBreath"
+  },
+  "motions": {
+    "idle": {
+      "group": "Idle",
+      "index": 0,
+      "loop": true
+    },
+    "tap_body": {
+      "group": "TapBody",
+      "index": 0,
+      "loop": false
+    }
+  },
+  "expressions": {},
+  "hit_areas": [
+    {
+      "name": "Body",
+      "drawable_id": "HitAreaBody",
+      "action": "tap_body"
+    }
+  ],
+  "behavior": {
+    "walk_speed": 96.0,
+    "walk_distance": 160,
+    "gravity": 1800.0,
+    "maximum_fall_speed": 900.0,
+    "landing_duration": 0.25,
+    "click_movement_threshold": 6.0
+  }
+}

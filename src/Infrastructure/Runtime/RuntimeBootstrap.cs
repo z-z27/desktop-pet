@@ -17,11 +17,13 @@ public static class RuntimeBootstrap
         var configuration = new ConfigurationBuilder()
             .SetBasePath(projectDirectory)
             .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+            .AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
             .Build();
 
         var settings =
             configuration.GetSection(DesktopPetOptions.SectionName).Get<DesktopPetOptions>()
             ?? new DesktopPetOptions();
+        ResolvePackagedModelRoot(settings.Live2D, projectDirectory);
 
         var logDirectory = RuntimePaths.GetLogDirectory();
         Directory.CreateDirectory(logDirectory);
@@ -61,7 +63,9 @@ public static class RuntimeBootstrap
                 .BuildServiceProvider();
 
             logger.Information(
-                "DesktopPet runtime host initialized with non-sensitive M1 configuration.");
+                "DesktopPet runtime host initialized with non-sensitive configuration; " +
+                "local overrides present: {LocalOverridesPresent}.",
+                File.Exists(Path.Combine(projectDirectory, "appsettings.Local.json")));
 
             return new RuntimeHost(configuration, settings, logger, services);
         }
@@ -80,5 +84,35 @@ public static class RuntimeBootstrap
             out var parsedLevel)
             ? parsedLevel
             : LogEventLevel.Information;
+    }
+
+    private static void ResolvePackagedModelRoot(
+        Live2DOptions options,
+        string configurationDirectory)
+    {
+        if (
+            !options.Enabled ||
+            !options.AllowPackagedModelRoot ||
+            string.IsNullOrWhiteSpace(options.ModelRoot) ||
+            Path.IsPathFullyQualified(options.ModelRoot)
+        )
+        {
+            return;
+        }
+
+        try
+        {
+            options.ModelRoot = Path.GetFullPath(
+                options.ModelRoot,
+                configurationDirectory);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or
+            NotSupportedException or
+            PathTooLongException)
+        {
+            // Keep the invalid relative value so the Presentation validator
+            // selects the bounded placeholder fallback instead of crashing.
+        }
     }
 }

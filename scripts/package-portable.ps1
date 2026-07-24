@@ -54,6 +54,34 @@ $petDestinationDirectory = Join-Path $stagingDirectory "assets\pets\default"
 New-Item -ItemType Directory -Path $petDestinationDirectory -Force | Out-Null
 Copy-Item -Path (Join-Path $petSourceDirectory "*") -Destination $petDestinationDirectory -Recurse -Force
 
+$forbiddenPublicAssetPatterns = @(
+    "*.moc3",
+    "*.model3.json",
+    "*.motion3.json",
+    "*.exp3.json",
+    "*.physics3.json",
+    "*.pose3.json",
+    "*.cmo3",
+    "*.can3",
+    "*.psd",
+    "libgd_cubism*.dll",
+    "Live2DCubismCore*"
+)
+$forbiddenPublicAssets = @(
+    foreach ($pattern in $forbiddenPublicAssetPatterns) {
+        Get-ChildItem -LiteralPath $stagingDirectory -Recurse -File -Filter $pattern
+    }
+)
+if ($forbiddenPublicAssets.Count -gt 0) {
+    $relativeAssets = $forbiddenPublicAssets |
+        ForEach-Object {
+            $_.FullName.Substring($stagingDirectory.Length + 1)
+        }
+    throw "The public Portable package contains forbidden local Live2D assets: $($relativeAssets -join ', ')"
+}
+
+Write-Host "Public Portable Live2D asset audit passed."
+
 if (Test-Path -LiteralPath $archivePath) {
     Remove-Item -LiteralPath $archivePath -Force
 }
@@ -65,4 +93,3 @@ if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
 }
 
 Write-Host "Portable package completed: $archivePath"
-

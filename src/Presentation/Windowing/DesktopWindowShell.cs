@@ -17,16 +17,26 @@ internal sealed class DesktopWindowShell : IDisposable
     private readonly StatusIndicator _statusIndicator;
     private readonly IWindowPlacementStore _placementStore;
     private readonly IWindowVisibilityController _windowVisibilityController;
+    private readonly Func<Vector2, bool> _isInteractivePoint;
+    private readonly Action<Vector2> _onClicked;
+    private readonly Action<LocomotionPhase> _onLocomotionPhaseChanged;
     private readonly Action<string> _logInformation;
     private readonly Action<string> _logWarning;
 
+    private LocomotionSettings _locomotionSettings = LocomotionSettings.Default;
+    private LocomotionController _locomotionController = new(
+        LocomotionSettings.Default);
     private bool _disposed;
     private bool _dragging;
     private bool _manualDrag;
     private bool _initialized;
     private bool _exitRequested;
     private nint _nativeWindowHandle;
+    private Vector2 _dragPressPosition;
+    private Vector2I _dragStartPointerPosition;
+    private Vector2I _dragStartWindowPosition;
     private Vector2I _manualDragOffset;
+    private LocomotionPhase _reportedLocomotionPhase = LocomotionPhase.Idle;
     private double _topologyPollElapsed;
 
     public DesktopWindowShell(
@@ -36,6 +46,9 @@ internal sealed class DesktopWindowShell : IDisposable
         StatusIndicator statusIndicator,
         IWindowPlacementStore placementStore,
         IWindowVisibilityController windowVisibilityController,
+        Func<Vector2, bool> isInteractivePoint,
+        Action<Vector2> onClicked,
+        Action<LocomotionPhase> onLocomotionPhaseChanged,
         Action<string> logInformation,
         Action<string> logWarning)
     {
@@ -48,12 +61,86 @@ internal sealed class DesktopWindowShell : IDisposable
             ?? throw new ArgumentNullException(nameof(placementStore));
         _windowVisibilityController = windowVisibilityController
             ?? throw new ArgumentNullException(nameof(windowVisibilityController));
+        _isInteractivePoint = isInteractivePoint
+            ?? throw new ArgumentNullException(nameof(isInteractivePoint));
+        _onClicked = onClicked ?? throw new ArgumentNullException(nameof(onClicked));
+        _onLocomotionPhaseChanged = onLocomotionPhaseChanged
+            ?? throw new ArgumentNullException(nameof(onLocomotionPhaseChanged));
         _logInformation = logInformation
             ?? throw new ArgumentNullException(nameof(logInformation));
         _logWarning = logWarning ?? throw new ArgumentNullException(nameof(logWarning));
     }
 
     public bool TrayAvailable { get; private set; }
+
+    public bool MainWindowVisible
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return
+                !TrayAvailable ||
+                _windowVisibilityController.IsVisible(_nativeWindowHandle);
+        }
+    }
+
+    public void ConfigureLocomotion(LocomotionSettings settings)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(settings);
+        settings.Validate();
+
+        _locomotionController.Cancel();
+        _locomotionSettings = settings;
+        _locomotionController = new LocomotionController(settings);
+        ReportLocomotionPhase(LocomotionPhase.Idle);
+    }
+
+    public void ApplyLive2DMousePassthrough(Rect2 displayBounds)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_initialized)
+        {
+            throw new InvalidOperationException(
+                "The desktop window shell must be initialized first.");
+        }
+
+        if (!string.Equals(OS.GetName(), "Windows", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        const float padding = 2f;
+        var width = (float)_window.Size.X;
+        var height = (float)_window.Size.Y;
+        var left = Math.Clamp(displayBounds.Position.X - padding, 0f, width);
+        var top = Math.Clamp(displayBounds.Position.Y - padding, 0f, height);
+        var right = Math.Clamp(displayBounds.End.X + padding, 0f, width);
+        var bottom = Math.Clamp(displayBounds.End.Y + padding, 0f, height);
+
+        if (right <= left || bottom <= top)
+        {
+            _logWarning(
+                "The Live2D display bounds were invalid; the placeholder input region remains active.");
+            return;
+        }
+
+        // On Windows, Godot also clips rendering outside this polygon. The M1
+        // placeholder silhouette must therefore be replaced when Live2D is active.
+        DisplayServer.WindowSetMousePassthrough(
+            new[]
+            {
+                new Vector2(left, top),
+                new Vector2(right, top),
+                new Vector2(right, bottom),
+                new Vector2(left, bottom),
+            });
+        _logInformation(
+            "The Windows mouse-passthrough region now covers the Live2D canvas bounds.");
+        GD.Print(
+            $"DesktopPet M2 Windows visual region updated. " +
+            $"Bounds: {left:0.##},{top:0.##} to {right:0.##},{bottom:0.##}.");
+    }
 
     public void Initialize()
     {
@@ -91,7 +178,25 @@ internal sealed class DesktopWindowShell : IDisposable
             return false;
         }
 
+        if (!_isInteractivePoint(mouseButton.Position))
+        {
+            return false;
+        }
+
+        if (mouseButton.DoubleClick)
+        {
+            var direction = mouseButton.Position.X < (_window.Size.X * 0.5f)
+                ? HorizontalDirection.Left
+                : HorizontalDirection.Right;
+            return TryStartWalk(direction);
+        }
+
         _dragging = true;
+        _dragPressPosition = mouseButton.Position;
+        _dragStartPointerPosition = DisplayServer.MouseGetPosition();
+        _dragStartWindowPosition = _window.Position;
+        _locomotionController.StartDragging();
+        ReportLocomotionPhase(LocomotionPhase.Dragging);
         if (DisplayServer.HasFeature(DisplayServer.Feature.WindowDrag))
         {
             _window.StartDrag();
@@ -125,13 +230,66 @@ internal sealed class DesktopWindowShell : IDisposable
             _dragging = false;
             _manualDrag = false;
             EnsureVisibleAndBounded(saveWhenMoved: false);
-            SavePosition();
+            var pointerMovement = (
+                DisplayServer.MouseGetPosition() - _dragStartPointerPosition
+            ).Length();
+            var windowMovement = (
+                _window.Position - _dragStartWindowPosition
+            ).Length();
+            var movement = Math.Max(pointerMovement, windowMovement);
+
+            var releaseAction = LocomotionInputPolicy.DecideDragRelease(
+                movement,
+                _locomotionSettings.ClickMovementThresholdPixels,
+                Input.IsKeyPressed(Key.Shift));
+            switch (releaseAction)
+            {
+                case DragReleaseAction.Click:
+                    _locomotionController.Cancel();
+                    ReportLocomotionPhase(LocomotionPhase.Idle);
+                    _onClicked(_dragPressPosition);
+                    SavePosition();
+                    break;
+                case DragReleaseAction.Stay:
+                    _locomotionController.Cancel();
+                    ReportLocomotionPhase(LocomotionPhase.Idle);
+                    SavePosition();
+                    break;
+                case DragReleaseAction.Fall:
+                    StartFallFromCurrentPosition();
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        "Unknown drag-release action.");
+            }
+        }
+
+        if (
+            _locomotionController.IsActive &&
+            _locomotionController.Phase != LocomotionPhase.Dragging &&
+            MainWindowVisible
+        )
+        {
+            var update = _locomotionController.Advance(delta);
+            if (update.PositionChanged)
+            {
+                _window.Position = ToGodotPosition(update.Position);
+            }
+
+            if (update.PhaseChanged)
+            {
+                ReportLocomotionPhase(update.Phase);
+                if (update.Phase == LocomotionPhase.Idle)
+                {
+                    SavePosition();
+                }
+            }
         }
 
         _topologyPollElapsed += delta;
         if (
             _topologyPollElapsed < TopologyPollIntervalSeconds ||
-            !IsMainWindowVisible()
+            !MainWindowVisible
         )
         {
             return;
@@ -139,6 +297,59 @@ internal sealed class DesktopWindowShell : IDisposable
 
         _topologyPollElapsed = 0d;
         EnsureVisibleAndBounded(saveWhenMoved: true);
+    }
+
+    private bool TryStartWalk(HorizontalDirection direction)
+    {
+        var screens = ReadScreens();
+        var currentScreen = FindScreenContainingWindowCenter(screens);
+        if (currentScreen is null)
+        {
+            return false;
+        }
+
+        var started = _locomotionController.StartWalk(
+            direction,
+            ToPixelPoint(_window.Position),
+            ToPixelSize(_window.Size),
+            currentScreen.UsableArea);
+        if (started)
+        {
+            ReportLocomotionPhase(_locomotionController.Phase);
+        }
+
+        return started;
+    }
+
+    private void StartFallFromCurrentPosition()
+    {
+        var screens = ReadScreens();
+        var currentScreen = FindScreenContainingWindowCenter(screens);
+        if (currentScreen is null)
+        {
+            _locomotionController.Cancel();
+            ReportLocomotionPhase(LocomotionPhase.Idle);
+            SavePosition();
+            return;
+        }
+
+        _locomotionController.StartFall(
+            ToPixelPoint(_window.Position),
+            ToPixelSize(_window.Size),
+            currentScreen.UsableArea);
+        ReportLocomotionPhase(LocomotionPhase.Falling);
+    }
+
+    private void ReportLocomotionPhase(LocomotionPhase phase)
+    {
+        if (_reportedLocomotionPhase == phase)
+        {
+            return;
+        }
+
+        _reportedLocomotionPhase = phase;
+        _onLocomotionPhaseChanged(phase);
+        _logInformation($"The local locomotion phase changed to {phase}.");
     }
 
     public void Dispose()
@@ -162,6 +373,18 @@ internal sealed class DesktopWindowShell : IDisposable
         }
 
         _statusIndicator.Visible = false;
+    }
+
+    public bool TryShowMainWindow()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return TrayAvailable && ShowWindow();
+    }
+
+    public bool TryHideMainWindow()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return TrayAvailable && HideWindow();
     }
 
     private void ConfigureWindow()
@@ -248,7 +471,7 @@ internal sealed class DesktopWindowShell : IDisposable
 
         if (TrayAvailable)
         {
-            HideWindow();
+            _ = HideWindow();
             return;
         }
 
@@ -260,10 +483,10 @@ internal sealed class DesktopWindowShell : IDisposable
         switch (id)
         {
             case ShowMenuId:
-                ShowWindow();
+                _ = ShowWindow();
                 break;
             case HideMenuId:
-                HideWindow();
+                _ = HideWindow();
                 break;
             case ExitMenuId:
                 RequestExit();
@@ -271,21 +494,22 @@ internal sealed class DesktopWindowShell : IDisposable
         }
     }
 
-    private void ShowWindow()
+    private bool ShowWindow()
     {
         EnsureVisibleAndBounded(saveWhenMoved: true);
 
         if (!_windowVisibilityController.TryShow(_nativeWindowHandle))
         {
             _logWarning("The main window could not be shown from the tray.");
-            return;
+            return false;
         }
 
         _window.GrabFocus();
         _logInformation("The main window was shown from the tray.");
+        return true;
     }
 
-    private void HideWindow()
+    private bool HideWindow()
     {
         SavePosition();
 
@@ -294,15 +518,11 @@ internal sealed class DesktopWindowShell : IDisposable
             _logWarning(
                 "The main window could not be hidden; DesktopPet will exit safely.");
             RequestExit();
-            return;
+            return false;
         }
 
         _logInformation("The main window was hidden to the tray.");
-    }
-
-    private bool IsMainWindowVisible()
-    {
-        return _windowVisibilityController.IsVisible(_nativeWindowHandle);
+        return true;
     }
 
     private void RequestExit()

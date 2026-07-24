@@ -34,6 +34,27 @@ Status: complete; automated verification and Windows 11 manual acceptance passed
 - [x] Add unit tests, Godot headless smoke coverage, ADR-005, and an acceptance checklist.
 - [x] Complete [Windows 11 manual acceptance](docs/windows-11-m1-acceptance.md).
 
-## M2 and later
+## M2 — Live2D character runtime, resource mapping, and movement
 
-Not started. Animation, domain behavior, chat, model providers, SQLite, memory, onboarding, productization, and release-candidate work remain governed by PROJECT_PLAN.md and must be delivered in separate milestones.
+Status: complete for private local use. Automated, native, packaging, fallback, performance, DPI, sleep/resume, and Windows 11 manual acceptance passed on 2026-07-24. The selected model has no attached distribution license, so its local package is explicitly not a public release.
+
+- [x] Validate Godot 4.7 .NET, net10.0, Cubism Native 5-r.5, and GDCubism v0.9.1 in an isolated Windows spike.
+- [x] Confirm the full-body Live2D appearance, Idle, breathing, and blinking as the target visual direction.
+- [x] Record the version, licensing, repository, architecture, fallback, and acceptance boundaries in ADR-006.
+- [x] Add a reproducible, explicit native Debug/Release build path without changing the normal public build.
+- [x] Add a Presentation-owned Live2D adapter with deterministic Godot/RefCounted lifetime.
+- [x] Define and validate a Live2D pet manifest and safe local model path.
+- [x] Validate a safe external model3 path and all referenced moc3/textures/resources.
+- [x] Load model3/moc3/textures with a static-placeholder fallback.
+- [x] Start Idle, automatic blink, breath, and physics for the selected local model.
+- [x] Implement look, mouth, click, general Motion, and Expression mappings.
+- [x] Add locomotion, fall/land mapping, and resource-defined interaction geometry.
+- [x] Add package-path, structural, native-build, and local headless smoke tests.
+- [x] Add exported-executable and full asset-audit tests.
+- [x] Add repeated-load/unload, hide/show, leak-marker, and clean-shutdown stress tests.
+- [x] Measure visible and hidden CPU/GPU/memory behavior.
+- [x] Complete [M2 Windows 11 Live2D acceptance](docs/windows-11-m2-live2d-acceptance.md).
+
+## M3 and later
+
+Not started. Domain behavior, chat, model providers, SQLite, memory, onboarding, productization, and release-candidate work remain governed by PROJECT_PLAN.md and must be delivered in separate milestones. Accepting the Live2D route does not authorize AI, SQLite, memory, or later-milestone implementation during M2.

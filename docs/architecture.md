@@ -21,7 +21,37 @@ The presentation host is the composition root and may reference Infrastructure t
 - Godot itself verifies that the presentation assembly and main scene load.
 - The main scene displays one static SVG placeholder to verify resource import and export; it contains no animation or behavior.
 
-M1 window orchestration remains in Presentation and uses Godot's native `Window`, `DisplayServer`, `PopupMenu`, and `StatusIndicator` APIs. Because Godot 4.7 refuses visibility changes for its root window, Presentation passes the Godot-provided main `HWND` to a narrow Infrastructure adapter that uses only `IsWindow`, `IsWindowVisible`, and `ShowWindow`. Application owns the adapter contract, Domain remains operating-system independent, and animation, AI, SQLite, and memory remain later milestones.
+M1 window orchestration remains in Presentation and uses Godot's native `Window`, `DisplayServer`, `PopupMenu`, and `StatusIndicator` APIs. Because Godot 4.7 refuses visibility changes for its root window, Presentation passes the Godot-provided main `HWND` to a narrow Infrastructure adapter that uses only `IsWindow`, `IsWindowVisible`, and `ShowWindow`. Application owns the adapter contract, Domain remains operating-system independent, and the accepted M2 Live2D runtime, AI, SQLite, and memory are not implemented in the M1 code.
+
+## M2 visual boundary
+
+[ADR-006](decisions/ADR-006-live2d-character-runtime.md) replaces the original production `AnimatedSprite2D` direction with Live2D beginning in M2. The dependency boundary will be:
+
+```text
+Domain/Application high-level behavior
+                ↓
+Presentation PetVisualController
+                ↓
+Presentation Live2D adapter
+                ↓
+Godot GDExtension / GDCubism / Cubism runtime
+```
+
+The Live2D adapter owns model loading, safe relative-path resolution inside a selected model root, parameter IDs, Motion groups, Expression IDs, physics/pose nodes, hit areas, rendering resources, and native object lifetimes. It converts only locally validated high-level states into bounded visual operations. Domain and Application must not reference Godot, GDCubism, Cubism, model3/moc3 files, parameter IDs, Motion names, or native handles.
+
+AI output remains untrusted and cannot call the adapter directly. A behavior such as `talk`, `happy`, or `look_at_cursor` is first validated as a high-level local intent; Presentation then applies the model-specific mapping. A model manifest contains resource and visual mappings only, never AI prompts, business rules, credentials, or executable behavior.
+
+The public repository retains the M1 static SVG as the no-SDK/no-model fallback. Cubism SDK inputs and private character assets remain external. Infrastructure may resolve non-sensitive local path references and build/runtime configuration, but it does not own visual behavior. Normal public CI remains independent of the proprietary SDK; separate local native and licensed-package verification covers the Live2D path.
+
+M2-A through M2-D implement this boundary with a project-owned, nullable-safe C# adapter and no compile-time GDCubism wrapper dependency. It checks native classes through `ClassDB`, validates the external pet manifest and model3 package before native loading, owns the model `Node2D`, retains only mapped RefCounted parameter handles, releases them deterministically, and restores the repository placeholder on every bounded failure path.
+
+The ignored `appsettings.Local.json` selects an absolute model root outside the repository and a relative model3 file. The ignored `addons/gd_cubism/` contains local DLLs and shaders. Public configuration disables Live2D, the export preset excludes the local addon, and Portable packaging rejects common Live2D binaries and model/source formats.
+
+The manifest maps bounded high-level visual actions to model-specific Motion, Expression, parameter, and HitArea IDs. The adapter starts Idle, eye blink, breath, physics, cursor target-point tracking, reusable mouth control, exact current-mesh HitArea testing, and click feedback. Application owns a Godot-free `LocomotionController`; the Windows shell applies its horizontal, fall, and landing positions inside the active display's taskbar-aware work area, while Presentation maps only the resulting high-level locomotion phase to the visual adapter. Models without walk/fall/land Motions retain window movement and fall back to dragged or neutral Idle.
+
+Random behavior scheduling remains M3 work. M2 includes a debug-only, explicitly requested diagnostic controller for bounded model reload, native window visibility, mouth-parameter, and performance phases. Normal runs do not activate it, and `OS.IsDebugBuild()` prevents the diagnostic command-line switches from affecting Release exports. Lifecycle, performance, local Release packaging, fallback, DPI, sleep/resume, and Windows-assisted acceptance have passed.
+
+When the native main window becomes hidden, Bootstrap stops Presentation parameter updates, the Live2D visual root enters disabled process mode, `RenderingServer.RenderLoopEnabled` is disabled, and Godot low-processor mode is enabled. Showing the window restores the previous global rendering/processor settings and restarts neutral Idle. This is Presentation-owned runtime state; Application and Domain remain unaware of Godot visibility and rendering APIs.
 
 ## Runtime startup
 
@@ -34,3 +64,5 @@ In editor runs, configuration resolves from res://. In exported builds where res
 `DesktopWindowShell` translates Godot display/window values into Application pixel geometry. Application computes normalized state and safe positions without referencing Godot and owns the window-visibility contract. Infrastructure supplies `JsonWindowPlacementStore` and the Windows main-window visibility adapter. Domain remains unaware of windows, files, displays, Godot, and Windows APIs.
 
 The display key is derived from virtual-desktop origin and full pixel dimensions because the frozen Godot API does not expose a stable monitor hardware identifier. A missing key triggers a primary-screen fallback rather than trusting stale coordinates.
+
+When Live2D is active, Windows still requires a canvas-sized OS passthrough polygon because Godot clips rendering outside that same polygon. Inside it, Presentation asks the Live2D adapter for an exact current-triangle HitArea result before accepting click or drag input. The Windows shell continues to own window dragging, locomotion coordinates, tray behavior, visibility, placement, and safe exit; the Live2D adapter does not take over those responsibilities.

@@ -32,6 +32,10 @@ artifacts/*
 appsettings.Local.json
 secrets.json
 
+# Local-only Live2D runtime staging
+/addons/gd_cubism/
+/addons/local_gd_cubism/
+
 # OS metadata
 Thumbs.db
 Desktop.ini

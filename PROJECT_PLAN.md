@@ -3,7 +3,7 @@
 **项目代号：** DesktopPet  
 **目标平台：** Windows 11  
 **文档状态：** 可执行基线  
-**当前里程碑：** M1 Windows 透明桌宠壳已完成并通过 Windows 11 人工验收（2026-07-17）
+**当前里程碑：** M1、M2 已完成；M3 尚未开始（2026-07-24）
 **主要用途：** 作为 Codex 创建仓库、实现功能、编写测试和构建发布的统一依据  
 **架构原则：** 模块化单体、模型可插拔、本地行为主导、最小权限、默认保护隐私
 
@@ -11,7 +11,7 @@
 
 ## 1. 项目概述
 
-本项目旨在构建一个运行于 Windows 11 的 AI 桌面宠物。桌宠以小型透明置顶窗口形式存在，支持逐帧动画、拖拽、随机移动、点击交互、文字聊天、轻量情绪与亲密度状态、对话记忆，以及云端 API 或本地模型两种 AI 推理方式。
+本项目旨在构建一个运行于 Windows 11 的 AI 桌面宠物。桌宠以小型透明置顶窗口形式存在，使用 Live2D 参数、动作、表情和物理效果呈现角色，支持拖拽、随机移动、点击交互、文字聊天、轻量情绪与亲密度状态、对话记忆，以及云端 API 或本地模型两种 AI 推理方式。
 
 Codex 作为项目开发代理，负责：
 
@@ -75,8 +75,8 @@ MVP 不实现以下功能：
 
 - 语音识别
 - 语音合成
-- Live2D
-- 复杂 2D 骨骼系统
+- 自研 2D 骨骼编辑器或自研角色渲染器
+- 自动将单张图片拆分、补画并绑定为 Live2D 模型
 - 多只宠物
 - 换装商城
 - 云端账号与同步
@@ -107,8 +107,11 @@ MVP 不实现以下功能：
 - Target Framework：`net10.0`
 - C# Language Version：`12.0`
 - 主语言：C#
-- 动画：`AnimatedSprite2D`
-- 组合动画：`AnimationPlayer`
+- 角色运行时：Live2D Cubism SDK for Native `5-r.5`
+- Godot 集成：项目维护的 GDCubism `v0.9.1` 兼容分支/补丁，基线 commit `60e9c61ed20d08ec19b2cb80fb492ce6344927c6`
+- 角色动画：Cubism 参数、Motion、Expression、Physics 和 Pose
+- Godot `AnimationPlayer`：仅用于 UI、窗口或非角色组合动画
+- 原生编译：MSVC v143；SCons `4.7.0` 使用仓库忽略的本地虚拟环境
 - 数据库：SQLite
 - SQLite 驱动：`Microsoft.Data.Sqlite 10.0.9`
 - JSON：`System.Text.Json`
@@ -158,6 +161,16 @@ MVP 不实现以下功能：
 - 禁止预览版 SDK、NuGet 包和 Godot 版本
 - 升级 Godot、.NET 或核心依赖必须单独提交，并运行完整测试
 
+### 4.4 Live2D 原生依赖规则
+
+- Cubism SDK for Native 固定为 `5-r.5`；该包中 Cubism Core 在验证时报告 `6.0.1`。
+- GDCubism 是非官方 GDExtension，不能视为 Live2D 官方支持组件。
+- GDCubism v0.9.1 不能直接编译 Cubism Native 5-r.5；必须使用 ADR-006 记录并测试的项目兼容补丁。
+- Cubism SDK、Core、官方示例模型、个人 PSD、moc3、纹理、Motion 和 Expression 不进入公共仓库。
+- M2 原生构建通过明确的用户级环境变量（建议 `CUBISM_SDK_NATIVE_DIR`）读取仓库外 SDK；缺失或版本不符时停止并报告，不自动下载或安装。
+- 普通 `restore/build/test` 和 M1 smoke 在没有 SDK/私人模型的干净 checkout 上仍必须通过。
+- 公共发布前必须单独审核 Live2D SDK、Core、模型、美术和第三方 notices；工程文档不替代法律判断。
+
 建议 `global.json`：
 
 ```json
@@ -195,6 +208,7 @@ AI Providers 实现统一 IModelProvider
 - 透明窗口
 - 鼠标点击与拖拽
 - 宠物动画显示
+- Live2D 模型、参数、动作、表情、物理和命中区域适配
 - 对话气泡
 - 完整聊天窗口
 - 设置窗口
@@ -208,6 +222,7 @@ AI Providers 实现统一 IModelProvider
 - 直接解析模型 JSON
 - 保存 API Key
 - 实现业务规则
+- 将 Live2D 参数 ID、Motion 名称或原生对象暴露给 Application/Domain/AI
 
 ### 5.2 应用层 Application
 
@@ -296,12 +311,16 @@ desktop-pet/
 │   ├── memory-policy.md
 │   ├── security-model.md
 │   ├── testing-strategy.md
+│   ├── live2d-local-development.md
+│   ├── marin-live2d-production-guide.md
+│   ├── windows-11-m2-live2d-acceptance.md
 │   └── decisions/
 │       ├── ADR-001-technology-stack.md
 │       ├── ADR-002-modular-monolith.md
 │       ├── ADR-003-model-provider.md
 │       ├── ADR-004-memory-storage.md
-│       └── ADR-005-windows-window-mode.md
+│       ├── ADR-005-windows-window-mode.md
+│       └── ADR-006-live2d-character-runtime.md
 │
 ├── schemas/
 │   ├── pet-response.schema.json
@@ -341,8 +360,15 @@ desktop-pet/
 │   ├── restore.ps1
 │   ├── build.ps1
 │   ├── test.ps1
+│   ├── build-live2d-native.ps1
+│   ├── stage-live2d-local.ps1
+│   ├── live2d-smoke.ps1
+│   ├── run-live2d-local.ps1
 │   ├── export-windows.ps1
 │   └── package-portable.ps1
+│
+├── patches/
+│   └── gdcubism-v0.9.1-cubism-native-5-r5.patch
 │
 └── artifacts/
     └── .gitkeep
@@ -386,81 +412,106 @@ MVP 采用宠物大小的小透明窗口，不采用全屏 Overlay。
 
 宠物资源必须与业务逻辑分离。更换宠物包时，不应修改 ChatService、MemoryService 或 Provider 代码。
 
-资源包包括：
+公共仓库只保留 M1 静态占位资源、应用侧模型描述 Schema、适配代码和不含版权素材的测试替身。私人角色模型和专有 SDK 输入保存在仓库外，通过本地配置加载。
 
-- `manifest.json`
-- PNG 动画帧
-- 可选音效
-- 头像
-- 交互区域定义
-- 气泡锚点
-- 动画元数据
+Live2D 资源包包括：
+
+- 应用侧 `pet.manifest.json`
+- Cubism `*.model3.json`
+- Cubism `*.moc3`
+- 纹理 PNG
+- 可选 `*.physics3.json`
+- 可选 `*.pose3.json`
+- 可选 Motion、Expression 和 DisplayInfo
+- 高层行为到 Motion/Expression/参数的本地映射
+- 交互区域、脚底基准、缩放和气泡锚点
+- 可选音效和头像
 
 ### 8.2 第一版美术形式
 
-- 透明 PNG
-- 逐帧动画
-- 相同画布尺寸
-- 脚底中心为视觉基准点
-- 文件名按顺序编号
-- 允许左右镜像
-- 不要求 Live2D
+- 完整全身 Live2D 模型
+- 正常动漫人体比例，不以 Q 版为强制要求
+- 透明背景
+- 中性正面姿势，脚底中心为视觉基准点
+- Idle、自动眨眼、自动呼吸和轻微物理摆动
+- 参数驱动的视线、嘴型和表情
 - 不要求换装
+- 不在运行时自动生成、拆分或绑定模型
 
-建议初始画布：`512 × 512`  
-建议桌面显示高度：`192–320 px`，由设置控制缩放。
+正式分层 PSD 建议至少约 `2048 px` 高，并补齐遮挡区域。当前 512×512 正面图仅作为造型参考。建议桌面显示高度为 `192–480 px`，由设置控制缩放并保持模型比例。
 
 ### 8.3 必需动画
 
-第一版资源包至少包含：
+M2 最低可用模型必须提供：
+
+- 可加载的 model3、moc3 和全部引用纹理
+- 中性 Idle（Motion 或稳定的默认参数状态）
+- 左右眼开合参数
+- 呼吸参数或等价的本地呼吸效果
+- 头部角度和眼球方向参数
+- 嘴巴开合参数
+- 至少一个点击反馈 Motion，或声明回退为参数反馈
+
+MVP 后续高层行为映射包括：
 
 - `idle`
-- `blink`
-- `walk`
+- `look_at_cursor`
 - `talk`
 - `happy`
 - `sad`
 - `sleep`
 - `dragged`
+- `walk_left`
+- `walk_right`
 - `fall`
 - `land`
 
-缺少非关键动画时允许降级，例如：
+缺少非关键 Motion/Expression 时允许回退，例如：
 
 ```text
-happy_walk 不存在 → walk
-happy_talk 不存在 → talk
-blink 不存在 → idle
+happy Motion 不存在 → happy Expression → 中性 Idle
+talk Motion 不存在 → ParamMouthOpenY → 中性 Idle
+walk Motion 不存在 → 窗口移动 + 中性 Idle
+fall/land Motion 不存在 → dragged 或中性 Idle
 ```
 
-缺少 `idle` 时视为资源包无效。
+model3、moc3、引用纹理或最低参数映射缺失时，该私人模型包无效；应用必须显示仓库内占位资源和安全诊断，而不是崩溃。
 
 ### 8.4 示例 manifest
 
 ```json
 {
-  "id": "default_pet",
-  "display_name": "Default Pet",
+  "id": "local_marin",
+  "display_name": "Local Marin",
   "version": "1.0.0",
-  "visual": {
-    "canvas_width": 512,
-    "canvas_height": 512,
-    "default_scale": 0.5,
-    "facing_direction": "right",
-    "pivot": { "x": 256, "y": 460 },
-    "bubble_anchor": { "x": 256, "y": 70 }
+  "runtime": {
+    "kind": "live2d_cubism",
+    "model_file": "Marin.model3.json"
   },
-  "animations": {
-    "idle": { "loop": true, "fps": 8 },
-    "blink": { "loop": false, "fps": 10 },
-    "walk": { "loop": true, "fps": 10 },
-    "talk": { "loop": true, "fps": 8 },
-    "happy": { "loop": false, "fps": 12 },
-    "sad": { "loop": false, "fps": 8 },
-    "sleep": { "loop": true, "fps": 6 },
-    "dragged": { "loop": true, "fps": 6 },
-    "fall": { "loop": true, "fps": 8 },
-    "land": { "loop": false, "fps": 10 }
+  "visual": {
+    "default_height": 320,
+    "facing_direction": "front",
+    "pivot": "feet_center",
+    "bubble_anchor": { "x": 0.0, "y": -0.9 }
+  },
+  "parameters": {
+    "angle_x": "ParamAngleX",
+    "angle_y": "ParamAngleY",
+    "eye_l_open": "ParamEyeLOpen",
+    "eye_r_open": "ParamEyeROpen",
+    "eye_ball_x": "ParamEyeBallX",
+    "eye_ball_y": "ParamEyeBallY",
+    "mouth_open": "ParamMouthOpenY",
+    "mouth_form": "ParamMouthForm",
+    "breath": "ParamBreath"
+  },
+  "motions": {
+    "idle": { "group": "Idle", "index": 0, "loop": true },
+    "tap_body": { "group": "TapBody", "index": 0, "loop": false }
+  },
+  "expressions": {
+    "happy": "happy",
+    "sad": "sad"
   },
   "behavior": {
     "walk_speed": 80,
@@ -468,6 +519,8 @@ blink 不存在 → idle
   }
 }
 ```
+
+应用侧 manifest 只描述运行时映射，不能包含 AI 提示词、业务规则、凭据或绝对私人路径。manifest 内的文件路径必须相对资源包根目录，并在加载前完成规范化和边界校验。
 
 ---
 
@@ -1020,9 +1073,12 @@ API Key 优先存储在 Windows 凭据系统中。普通配置只保存密钥引
 
 ### 18.3 资源错误
 
-- 非关键动画缺失：降级到基础动画。
-- `idle` 缺失：拒绝加载该宠物包。
-- manifest 非法：使用默认占位宠物。
+- Live2D 原生运行时不可用：使用默认静态占位宠物并给出有界诊断。
+- model3、moc3 或引用纹理缺失：拒绝加载该私人模型包。
+- 非关键 Motion/Expression 缺失：按 manifest 映射回退到参数反馈或中性 Idle。
+- 必需参数缺失：报告模型不兼容并回退占位资源，不允许直接写未知参数。
+- manifest 非法或路径越界：拒绝加载并使用默认占位宠物。
+- 原生版本不匹配：停止 Live2D 初始化，不自动下载或安装依赖。
 - 音效缺失：静默跳过并记录 Warning。
 
 ---
@@ -1057,6 +1113,10 @@ API Key 优先存储在 Windows 凭据系统中。普通配置只保存密钥引
 - 数据库操作不得阻塞 Godot 主线程。
 - AI 请求必须支持取消。
 - 动画资源按需加载。
+- Live2D 模型隐藏到托盘后暂停 Motion、Physics、眨眼和呼吸更新。
+- 不允许每帧重新创建 Cubism 参数包装器、Mesh、Material 或 SubViewport。
+- Mask viewport 分辨率必须受模型显示尺寸和配置上限约束。
+- 模型加载、切换和退出必须确定性释放 Godot/Cubism 对象，并检查 ObjectDB/RID 泄漏。
 - 日志文件必须滚动，避免无限增长。
 - 随机行为使用低频调度器。
 - 应用退出时正确释放连接、取消任务并保存状态。
@@ -1125,6 +1185,9 @@ MVP 暂不设硬性内存数字，但必须在 README 中记录实测空闲内�
 - 设置窗口可实例化
 - 聊天窗口可实例化
 - 导出资源不缺失
+- Live2D 运行时缺失时占位降级可启动
+- 启用本地 Live2D 验证配置时，GDExtension、model3、参数和基础 Motion 可加载
+- 模型卸载和进程退出无 ObjectDB/RID 泄漏
 
 ### 21.5 Windows 11 人工验收
 
@@ -1144,6 +1207,8 @@ MVP 暂不设硬性内存数字，但必须在 README 中记录实测空闲内�
 - Portable ZIP 解压运行
 - 应用正常退出
 - API Key 不出现在日志
+- Live2D Idle、呼吸、眨眼、视线和嘴型
+- 私人模型和专有 SDK 文件不出现在公共 Git/CI 产物
 
 ---
 
@@ -1175,7 +1240,8 @@ pwsh ./scripts/package-portable.ps1
 
 - Windows 可执行程序
 - Godot 运行所需文件
-- 默认宠物包
+- 仓库安全的默认占位宠物
+- 经许可、经显式本地打包配置选中的 Live2D 运行文件和模型（仅限允许的发布场景）
 - 默认配置
 - README
 - LICENSE
@@ -1190,6 +1256,8 @@ pwsh ./scripts/package-portable.ps1
 - 测试产物
 - NuGet 缓存
 - `.git`
+- Cubism SDK 源码、编译中间文件和未授权示例模型
+- 私人 PSD、Cubism Editor 工程源文件或未经允许公开的角色素材
 
 ---
 
@@ -1236,24 +1304,39 @@ pwsh ./scripts/package-portable.ps1
 - 不存在无法退出问题
 - 位置不可见时可恢复
 
-### M2：宠物资源、动画和移动
+### M2：Live2D 角色运行时、资源映射和移动
+
+完成状态（2026-07-24）：M2 已完成。固定版本的原生构建、外部资源校验、Live2D Presentation 适配、交互、移动、降级、10 次生命周期与隐藏/显示、30 分钟资源测量、100%/125%/150% DPI、睡眠恢复、本地 Release Portable 和 Windows 11 人工验收均已通过。私人模型没有附带分发许可证，因此生成包仅限私人本地使用且禁止发布/分享；公共构建继续使用静态占位图。M3 尚未开始。
 
 目标：
 
-- manifest 加载
-- AnimatedSprite2D
-- 必需动画
-- 动画降级
+- 固定并构建 GDCubism/Cubism Native 兼容层
+- 使用仓库外 SDK 与私人模型路径
+- Live2D manifest 与安全相对路径加载
+- model3/moc3/纹理加载和占位降级
+- Presentation 侧 Live2D 适配器与确定性生命周期
+- Idle、自动眨眼、自动呼吸
+- 头部/视线和嘴型参数控制
+- Motion/Expression/参数的高层行为映射与降级
+- 命中区域和点击反馈
 - LocomotionController
 - 左右移动
 - fall/land
-- 点击反馈
+- Release 原生 DLL、Windows 导出和 Portable 本地验证
+- 授权、notices 和资产审计边界
 
 验收：
 
-- 替换宠物包无需改业务代码
-- 缺失非关键动画可降级
+- 普通仓库 restore/build/test/smoke 在没有专有 SDK 和私人模型时仍通过
+- 原生 Debug/Release 构建、Godot headless、Windows 导出和导出 EXE 启动通过
+- 私人模型显示、Idle、呼吸、眨眼、视线、嘴型和点击反馈通过人工验收
+- 替换兼容 Live2D 模型无需修改 Domain、Application、聊天或记忆代码
+- 缺失非关键 Motion/Expression 时可回退，模型或运行时缺失时回退静态占位资源
+- 模型重复加载/卸载和退出无 ObjectDB/RID 泄漏
 - 移动逻辑可单元测试
+- Domain/Application 不依赖 Godot、GDCubism 或 Live2D
+- 公共 Git/CI 产物不包含 SDK、Core、官方示例模型或私人角色素材
+- [M2 Windows 11 Live2D 人工验收清单](docs/windows-11-m2-live2d-acceptance.md)全部通过
 
 ### M3：领域状态与本地行为
 
@@ -1493,14 +1576,17 @@ Codex 每次任务必须：
 - 不接真实 Provider
 - 完整单元测试
 
-### Task 4：创建默认宠物包与资源加载器
+### Task 4：创建 Live2D 资源描述与安全加载边界
 
 要求：
 
-- 使用占位 PNG
-- 定义 manifest Schema
-- 加载 idle/walk/talk
-- 资源缺失降级
+- 保留仓库内静态占位资源
+- 定义 Live2D pet manifest Schema
+- 通过本地配置读取仓库外 model3 路径
+- 验证 model3/moc3/纹理和必需参数
+- 加载 Idle、眨眼、呼吸、视线和嘴型映射
+- 非关键 Motion/Expression 缺失时降级
+- 运行时或模型缺失时回退静态占位资源
 - 错误日志
 - Smoke Test
 
@@ -1539,7 +1625,8 @@ Codex 每次任务必须：
 - 模块化单体
 - Windows 11 首发
 - 小型透明置顶窗口
-- PNG 逐帧动画
+- Live2D Cubism SDK for Native 5-r.5 + 项目维护的 GDCubism v0.9.1 兼容层
+- Cubism SDK 与私人模型位于仓库外，公共构建必须保留静态占位降级
 - SQLite + forward-only SQL migrations
 - MockProvider、OpenAICompatibleProvider、OllamaProvider
 - AI 输出必须校验
@@ -1575,7 +1662,11 @@ Codex 每次任务必须：
 ### 中风险
 
 - SQLite 与主线程交互造成卡顿
-- 资源包动画锚点不一致
+- Live2D 模型脚底基准、参数和 Motion 映射不一致
+- GDCubism 非官方兼容层与 Cubism/Godot API 漂移
+- 原生对象生命周期、Mask viewport 和常驻性能问题
+- Live2D SDK/Core/模型/角色美术的授权和发布边界
+- 分层 PSD 补画不足导致模型转动破洞或穿帮
 - Provider API 差异
 - 日志文件增长
 - 长会话上下文膨胀
@@ -1591,6 +1682,10 @@ Codex 每次任务必须：
 - Migration checksum
 - 低频行为调度
 - 明确资源规范
+- 固定原生版本和兼容补丁
+- 独立 Live2D 构建命令、占位降级和资产审计
+- ObjectDB/RID 泄漏检查与 Windows Release 启动验证
+- M2 Live2D 人工验收清单
 - 分里程碑交付
 
 ---
@@ -1601,8 +1696,9 @@ MVP 稳定后再评估：
 
 - TTS 语音输出
 - 语音识别
-- 更复杂骨骼动画
-- Live2D
+- 更复杂的 Live2D 参数、物理和多层动作混合
+- Live2D 换装、多个模型和运行时模型切换
+- 自定义 Cubism 高级 Blend mode 渲染
 - 换装
 - 提醒功能
 - 天气能力
@@ -1625,16 +1721,17 @@ MVP 稳定后再评估：
 
 1. Codex 是开发代理，不是桌宠运行时依赖。
 2. AI 不直接操作窗口。
-3. AI 不直接播放具体帧。
+3. AI 不直接播放具体帧、Motion、Expression，也不直接写 Live2D 参数。
 4. AI 不直接写数据库。
 5. AI 不直接执行系统能力。
 6. 记忆系统不直接控制动画。
 7. 表现层不直接执行 SQL。
 8. 业务层不依赖具体模型 SDK。
 9. 本地模型失败时不静默发送云端。
-10. 宠物资源不包含业务逻辑。
-11. 已发布 migration 不得修改。
-12. API Key 不得进入源码、普通配置或日志。
+10. 宠物资源和 Live2D manifest 不包含业务逻辑或 AI 指令。
+11. Domain/Application 不依赖 Godot、GDCubism、Live2D 或模型文件格式。
+12. 已发布 migration 不得修改。
+13. API Key 不得进入源码、普通配置或日志。
 
 ---
 

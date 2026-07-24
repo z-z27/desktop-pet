@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://desktop-pet.local/schemas/pet-manifest.schema.json",
+  "title": "DesktopPet Live2D pet manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "version",
+    "runtime",
+    "visual",
+    "parameters",
+    "motions",
+    "expressions",
+    "hit_areas",
+    "behavior"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[\\p{L}\\p{N}_.-]+$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "model_file"],
+      "properties": {
+        "kind": {
+          "const": "live2d_cubism"
+        },
+        "model_file": {
+          "type": "string",
+          "minLength": 13,
+          "maxLength": 260,
+          "pattern": "^[^:/\\\\]+(?:[/\\\\][^:/\\\\]+)*\\.model3\\.json$"
+        }
+      }
+    },
+    "visual": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_height",
+        "facing_direction",
+        "pivot",
+        "bubble_anchor"
+      ],
+      "properties": {
+        "default_height": {
+          "type": "integer",
+          "minimum": 96,
+          "maximum": 480
+        },
+        "facing_direction": {
+          "enum": ["front", "left", "right"]
+        },
+        "pivot": {
+          "const": "feet_center"
+        },
+        "bubble_anchor": {
+          "$ref": "#/$defs/normalizedPoint"
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "angle_x",
+        "angle_y",
+        "angle_z",
+        "body_angle_x",
+        "eye_l_open",
+        "eye_r_open",
+        "eye_ball_x",
+        "eye_ball_y",
+        "mouth_open",
+        "mouth_form",
+        "breath"
+      ],
+      "properties": {
+        "angle_x": { "$ref": "#/$defs/cubismId" },
+        "angle_y": { "$ref": "#/$defs/cubismId" },
+        "angle_z": { "$ref": "#/$defs/cubismId" },
+        "body_angle_x": { "$ref": "#/$defs/cubismId" },
+        "eye_l_open": { "$ref": "#/$defs/cubismId" },
+        "eye_r_open": { "$ref": "#/$defs/cubismId" },
+        "eye_ball_x": { "$ref": "#/$defs/cubismId" },
+        "eye_ball_y": { "$ref": "#/$defs/cubismId" },
+        "mouth_open": { "$ref": "#/$defs/cubismId" },
+        "mouth_form": { "$ref": "#/$defs/cubismId" },
+        "breath": { "$ref": "#/$defs/cubismId" }
+      }
+    },
+    "motions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "required": ["idle"],
+      "properties": {
+        "idle": { "$ref": "#/$defs/motion" },
+        "look_at_cursor": { "$ref": "#/$defs/motion" },
+        "talk": { "$ref": "#/$defs/motion" },
+        "happy": { "$ref": "#/$defs/motion" },
+        "sad": { "$ref": "#/$defs/motion" },
+        "sleep": { "$ref": "#/$defs/motion" },
+        "dragged": { "$ref": "#/$defs/motion" },
+        "walk_left": { "$ref": "#/$defs/motion" },
+        "walk_right": { "$ref": "#/$defs/motion" },
+        "fall": { "$ref": "#/$defs/motion" },
+        "land": { "$ref": "#/$defs/motion" },
+        "tap_face": { "$ref": "#/$defs/motion" },
+        "tap_hair": { "$ref": "#/$defs/motion" },
+        "tap_body": { "$ref": "#/$defs/motion" },
+        "tap_skirt": { "$ref": "#/$defs/motion" },
+        "tap_leg": { "$ref": "#/$defs/motion" }
+      }
+    },
+    "expressions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idle": { "$ref": "#/$defs/cubismId" },
+        "look_at_cursor": { "$ref": "#/$defs/cubismId" },
+        "talk": { "$ref": "#/$defs/cubismId" },
+        "happy": { "$ref": "#/$defs/cubismId" },
+        "sad": { "$ref": "#/$defs/cubismId" },
+        "sleep": { "$ref": "#/$defs/cubismId" },
+        "dragged": { "$ref": "#/$defs/cubismId" },
+        "walk_left": { "$ref": "#/$defs/cubismId" },
+        "walk_right": { "$ref": "#/$defs/cubismId" },
+        "fall": { "$ref": "#/$defs/cubismId" },
+        "land": { "$ref": "#/$defs/cubismId" },
+        "tap_face": { "$ref": "#/$defs/cubismId" },
+        "tap_hair": { "$ref": "#/$defs/cubismId" },
+        "tap_body": { "$ref": "#/$defs/cubismId" },
+        "tap_skirt": { "$ref": "#/$defs/cubismId" },
+        "tap_leg": { "$ref": "#/$defs/cubismId" }
+      }
+    },
+    "hit_areas": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "drawable_id", "action"],
+        "properties": {
+          "name": { "$ref": "#/$defs/cubismId" },
+          "drawable_id": { "$ref": "#/$defs/cubismId" },
+          "action": {
+            "enum": [
+              "tap_face",
+              "tap_hair",
+              "tap_body",
+              "tap_skirt",
+              "tap_leg"
+            ]
+          }
+        }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "walk_speed",
+        "walk_distance",
+        "gravity",
+        "maximum_fall_speed",
+        "landing_duration",
+        "click_movement_threshold"
+      ],
+      "properties": {
+        "walk_speed": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 300
+        },
+        "walk_distance": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 640
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": 100,
+          "maximum": 4000
+        },
+        "maximum_fall_speed": {
+          "type": "number",
+          "minimum": 100,
+          "maximum": 2000
+        },
+        "landing_duration": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2
+        },
+        "click_movement_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        }
+      }
+    }
+  },
+  "$defs": {
+    "cubismId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[\\p{L}\\p{N}_.-]+$"
+    },
+    "normalizedPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "y": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "index", "loop"],
+      "properties": {
+        "group": { "$ref": "#/$defs/cubismId" },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "loop": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

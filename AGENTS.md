@@ -19,8 +19,10 @@ Before changing the repository:
 - C# language version: 12.0
 - Architecture: modular monolith
 - Dependencies must be stable releases at the versions in Directory.Packages.props.
+- M2 character runtime: Cubism SDK for Native 5-r.5 with the ADR-006 pinned GDCubism v0.9.1 compatibility baseline.
 
 Do not upgrade a frozen version or add a preview dependency as part of another task.
+Native Live2D dependency rules, external paths, licensing gates, and fallback requirements are frozen by docs/decisions/ADR-006-live2d-character-runtime.md. Do not commit the Cubism SDK, Core inputs, official sample models, or personal character assets.
 
 ## Architecture boundaries
 
@@ -28,7 +30,8 @@ Do not upgrade a frozen version or add a preview dependency as part of another t
 - Application may depend on Domain.
 - Infrastructure may implement contracts owned by Application or Domain.
 - Domain must not depend on Godot, HTTP, databases, Serilog, or operating-system APIs.
-- AI output must never directly operate the window, animation frames, storage, or system capabilities.
+- Live2D, GDCubism, parameter IDs, Motion/Expression names, model files, and native object lifetimes remain inside the Presentation visual boundary.
+- AI output must never directly operate the window, animation frames, Live2D parameters/Motions/Expressions, storage, or system capabilities.
 
 ## Security and scope
 
@@ -58,3 +61,23 @@ For a Godot smoke load on a clean checkout, use GODOT_BIN when the executable do
     & $env:GODOT_BIN --headless --path . --quit-after 2
 
 Every completed task must report changed files, command results, known limitations, and manual verification steps.
+
+M2 local Live2D verification is optional on machines without the external SDK,
+source checkout, or licensed model. When those inputs are explicitly available,
+run:
+
+    pwsh ./scripts/build-live2d-native.ps1
+    pwsh ./scripts/stage-live2d-local.ps1
+    pwsh ./scripts/live2d-smoke.ps1
+    pwsh ./scripts/live2d-lifecycle-stress.ps1
+    pwsh ./scripts/live2d-performance.ps1
+
+Windows-assisted M2 acceptance additionally uses:
+
+    pwsh ./scripts/live2d-dpi-check.ps1 -ExpectedScalePercent 100
+    pwsh ./scripts/live2d-dpi-check.ps1 -ExpectedScalePercent 125
+    pwsh ./scripts/live2d-dpi-check.ps1 -ExpectedScalePercent 150
+    pwsh ./scripts/live2d-sleep-resume.ps1
+
+The local runtime addon and appsettings.Local.json must remain ignored. Ordinary
+public build, smoke, export, and packaging must still pass without them.

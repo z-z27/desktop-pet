@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../DesktopPet.csproj" />
     <ProjectReference Include="../../src/Application/DesktopPet.Application.csproj" />
     <ProjectReference Include="../../src/Domain/DesktopPet.Domain.csproj" />
     <ProjectReference Include="../../src/Infrastructure/DesktopPet.Infrastructure.csproj" />
@@ -26,4 +27,3 @@
     </PackageReference>
   </ItemGroup>
 </Project>
-

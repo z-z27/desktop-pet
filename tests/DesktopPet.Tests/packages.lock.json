@@ -33,6 +33,19 @@
           "xunit.v3.mtp-v1": "[3.2.2]"
         }
       },
+      "GodotSharp": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "cSlT7ziWnORTOxRz0LpmQNM+ZHBt5CWgegreJXiTinj37XucRZSQ65GIloblaozOju21L/FCBs4Y35WteHfQrw=="
+      },
+      "GodotSharpEditor": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "vXYw6PXzKVCTQCgPeGxLnw5Qlub8SY43yQYEPZNYlDN1/OOiLnaaKxJvLf2Wk5D+8/+K/pxRQXGPqj65bnWohQ==",
+        "dependencies": {
+          "GodotSharp": "4.7.0"
+        }
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
@@ -248,6 +261,15 @@
         "dependencies": {
           "xunit.v3.extensibility.core": "[3.2.2]",
           "xunit.v3.runner.common": "[3.2.2]"
+        }
+      },
+      "desktoppet": {
+        "type": "Project",
+        "dependencies": {
+          "DesktopPet.Application": "[1.0.0, )",
+          "DesktopPet.Infrastructure": "[1.0.0, )",
+          "GodotSharp": "[4.7.0, )",
+          "GodotSharpEditor": "[4.7.0, )"
         }
       },
       "desktoppet.application": {
