@@ -3,7 +3,7 @@ using DesktopPet.Application.Chat;
 
 namespace DesktopPet.Infrastructure.Chat;
 
-public sealed class MockProvider : IModelProvider
+public sealed class MockProvider : IRoutableModelProvider
 {
     public const string Id = "mock";
     public const string ModelId = "mock-companion-v1";
@@ -14,6 +14,8 @@ public sealed class MockProvider : IModelProvider
         TimeSpan.FromSeconds(5);
 
     public string ProviderId => Id;
+
+    public string SelectedModelId => ModelId;
 
     public Task<ProviderHealth> CheckHealthAsync(
         CancellationToken cancellationToken)

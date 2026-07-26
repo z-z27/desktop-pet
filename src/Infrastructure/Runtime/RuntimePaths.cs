@@ -30,4 +30,11 @@ public static class RuntimePaths
     {
         return Path.Combine(GetConfigurationDirectory(), "window-placement.json");
     }
+
+    public static string GetProviderSettingsFilePath()
+    {
+        return Path.Combine(
+            GetConfigurationDirectory(),
+            "provider-settings.json");
+    }
 }

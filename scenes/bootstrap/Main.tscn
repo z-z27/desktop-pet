@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/Presentation/Bootstrap.cs" id="1_bootstrap"]
 [ext_resource type="Texture2D" path="res://assets/pets/default/placeholder.svg" id="2_placeholder"]
 [ext_resource type="Script" path="res://src/Presentation/Chat/ChatInterfaceController.cs" id="3_chat"]
+[ext_resource type="Script" path="res://src/Presentation/Chat/ProviderSettingsController.cs" id="4_provider_settings"]
 
 [node name="Bootstrap" type="Node2D"]
 script = ExtResource("1_bootstrap")
@@ -21,3 +22,6 @@ visible = false
 
 [node name="ChatInterface" type="Node" parent="."]
 script = ExtResource("3_chat")
+
+[node name="ProviderSettings" type="Node" parent="."]
+script = ExtResource("4_provider_settings")

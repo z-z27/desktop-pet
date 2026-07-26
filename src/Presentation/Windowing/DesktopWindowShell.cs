@@ -6,9 +6,10 @@ namespace DesktopPet.Presentation.Windowing;
 internal sealed class DesktopWindowShell : IDisposable
 {
     private const int OpenChatMenuId = 1;
-    private const int ShowMenuId = 2;
-    private const int HideMenuId = 3;
-    private const int ExitMenuId = 4;
+    private const int ProviderSettingsMenuId = 2;
+    private const int ShowMenuId = 3;
+    private const int HideMenuId = 4;
+    private const int ExitMenuId = 5;
     private const int FallbackMargin = 24;
     private const double TopologyPollIntervalSeconds = 1d;
 
@@ -21,6 +22,7 @@ internal sealed class DesktopWindowShell : IDisposable
     private readonly Func<Vector2, bool> _isInteractivePoint;
     private readonly Action<Vector2> _onClicked;
     private readonly Action _onOpenChatRequested;
+    private readonly Action _onProviderSettingsRequested;
     private readonly Action<DragReleaseAction> _onDragReleased;
     private readonly Action<LocomotionPhase> _onLocomotionPhaseChanged;
     private readonly Action<string> _logInformation;
@@ -52,6 +54,7 @@ internal sealed class DesktopWindowShell : IDisposable
         Func<Vector2, bool> isInteractivePoint,
         Action<Vector2> onClicked,
         Action onOpenChatRequested,
+        Action onProviderSettingsRequested,
         Action<DragReleaseAction> onDragReleased,
         Action<LocomotionPhase> onLocomotionPhaseChanged,
         Action<string> logInformation,
@@ -71,6 +74,9 @@ internal sealed class DesktopWindowShell : IDisposable
         _onClicked = onClicked ?? throw new ArgumentNullException(nameof(onClicked));
         _onOpenChatRequested = onOpenChatRequested
             ?? throw new ArgumentNullException(nameof(onOpenChatRequested));
+        _onProviderSettingsRequested = onProviderSettingsRequested
+            ?? throw new ArgumentNullException(
+                nameof(onProviderSettingsRequested));
         _onDragReleased = onDragReleased
             ?? throw new ArgumentNullException(nameof(onDragReleased));
         _onLocomotionPhaseChanged = onLocomotionPhaseChanged
@@ -448,6 +454,7 @@ internal sealed class DesktopWindowShell : IDisposable
     {
         _trayMenu.Clear();
         _trayMenu.AddItem("Open Chat", OpenChatMenuId);
+        _trayMenu.AddItem("Model Settings", ProviderSettingsMenuId);
         _trayMenu.AddSeparator();
         _trayMenu.AddItem("Show DesktopPet", ShowMenuId);
         _trayMenu.AddItem("Hide DesktopPet", HideMenuId);
@@ -519,6 +526,9 @@ internal sealed class DesktopWindowShell : IDisposable
         {
             case OpenChatMenuId:
                 _onOpenChatRequested();
+                break;
+            case ProviderSettingsMenuId:
+                _onProviderSettingsRequested();
                 break;
             case ShowMenuId:
                 _ = ShowWindow();

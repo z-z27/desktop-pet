@@ -141,6 +141,8 @@ public sealed class ChatServiceTests
     {
         public string ProviderId => "blocking";
 
+        public string SelectedModelId => "blocking";
+
         public TaskCompletionSource Started { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -181,6 +183,8 @@ public sealed class ChatServiceTests
         }
 
         public string ProviderId => "stub";
+
+        public string SelectedModelId => "stub";
 
         public int GenerateCallCount { get; private set; }
 

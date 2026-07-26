@@ -17,6 +17,7 @@ public partial class Bootstrap : Node
     private RuntimeHost? _runtimeHost;
     private BehaviorService? _behaviorService;
     private ChatInterfaceController? _chatInterfaceController;
+    private ProviderSettingsController? _providerSettingsController;
     private DesktopWindowShell? _desktopWindowShell;
     private PetVisualController? _petVisualController;
     private M2RuntimeDiagnosticController? _m2RuntimeDiagnosticController;
@@ -25,7 +26,9 @@ public partial class Bootstrap : Node
     {
         var projectDirectory = ResolveConfigurationDirectory();
         var commandLineArguments = OS.GetCmdlineUserArgs();
-        _runtimeHost = RuntimeBootstrap.Create(projectDirectory);
+        _runtimeHost = RuntimeBootstrap.Create(
+            projectDirectory,
+            ResolveProviderSettingsOverride(commandLineArguments));
         var placementStore = _runtimeHost.Services.GetService(
                 typeof(IWindowPlacementStore)) as IWindowPlacementStore
             ?? throw new InvalidOperationException(
@@ -48,6 +51,30 @@ public partial class Bootstrap : Node
                 typeof(ChatService)) as ChatService
             ?? throw new InvalidOperationException(
                 "The M4 chat service is not registered.");
+        var providerSettingsService = _runtimeHost.Services.GetService(
+                typeof(ProviderSettingsService)) as ProviderSettingsService
+            ?? throw new InvalidOperationException(
+                "The M5 provider settings service is not registered.");
+        var modelRouter = _runtimeHost.Services.GetService(
+                typeof(IModelProvider)) as IModelProvider
+            ?? throw new InvalidOperationException(
+                "The M5 model router is not registered.");
+        var credentialStore = _runtimeHost.Services.GetService(
+                typeof(IProviderCredentialStore)) as IProviderCredentialStore
+            ?? throw new InvalidOperationException(
+                "The M5 credential store is not registered.");
+
+        _providerSettingsController =
+            GetNode<ProviderSettingsController>("ProviderSettings");
+        _providerSettingsController.Initialize(
+            providerSettingsService,
+            modelRouter,
+            credentialStore,
+            () => chatService.IsGenerating,
+            () => _chatInterfaceController?.RefreshProviderStatus(),
+            message => _runtimeHost.Logger.Information("{Message}", message),
+            message => _runtimeHost.Logger.Warning("{Message}", message));
+
         _chatInterfaceController =
             GetNode<ChatInterfaceController>("ChatInterface");
         _chatInterfaceController.Initialize(
@@ -56,6 +83,7 @@ public partial class Bootstrap : Node
             HandleChatGenerationCompleted,
             HandleChatGenerationCancelled,
             HandleChatGenerationFailed,
+            () => _providerSettingsController?.OpenSettings(),
             message => _runtimeHost.Logger.Information("{Message}", message),
             message => _runtimeHost.Logger.Warning("{Message}", message));
 
@@ -74,6 +102,7 @@ public partial class Bootstrap : Node
                 _behaviorService?.RecordClick(DateTimeOffset.UtcNow);
             },
             () => _chatInterfaceController?.OpenChat(),
+            () => _providerSettingsController?.OpenSettings(),
             HandleDragReleased,
             HandleLocomotionPhaseChanged,
             message => _runtimeHost.Logger.Information("{Message}", message),
@@ -123,6 +152,24 @@ public partial class Bootstrap : Node
         {
             Callable.From(RunM4ChatSmokeAsync).CallDeferred();
         }
+        else if (
+            OS.IsDebugBuild() &&
+            commandLineArguments.Contains(
+                "--m5-provider-smoke",
+                StringComparer.Ordinal)
+        )
+        {
+            Callable.From(RunM5ProviderSmokeAsync).CallDeferred();
+        }
+        else if (
+            OS.IsDebugBuild() &&
+            commandLineArguments.Contains(
+                "--m5-ollama-smoke",
+                StringComparer.Ordinal)
+        )
+        {
+            Callable.From(RunM5OllamaSmokeAsync).CallDeferred();
+        }
     }
 
     public override void _Process(double delta)
@@ -157,6 +204,7 @@ public partial class Bootstrap : Node
         _m2RuntimeDiagnosticController = null;
         _chatInterfaceController?.CancelGeneration();
         _chatInterfaceController = null;
+        _providerSettingsController = null;
         if (_behaviorService is not null)
         {
             _behaviorService.BehaviorStarted -= OnBehaviorStarted;
@@ -365,6 +413,139 @@ public partial class Bootstrap : Node
         GetTree().Quit(passed ? 0 : 1);
     }
 
+    private async void RunM5ProviderSmokeAsync()
+    {
+        GD.Print("DesktopPet M5 provider smoke diagnostics started.");
+        var passed = false;
+        try
+        {
+            var provider = _runtimeHost?.Services.GetService(
+                typeof(IModelProvider)) as IModelProvider;
+            if (
+                provider is null ||
+                provider.ProviderId != ProviderIds.Mock ||
+                provider.SelectedModelId == "none"
+            )
+            {
+                GD.PrintErr(
+                    "DesktopPet M5 provider smoke router selection failed.");
+                GetTree().Quit(1);
+                return;
+            }
+
+            var health = await provider.CheckHealthAsync(
+                CancellationToken.None);
+            var models = await provider.ListModelsAsync(
+                CancellationToken.None);
+            var response = await provider.GenerateAsync(
+                new ModelRequest("M5 offline diagnostic request.", []),
+                CancellationToken.None);
+            var parsed = new PetResponseParser().Parse(response.Content);
+            passed =
+                health.IsAvailable &&
+                health.StatusCode == "offline_ready" &&
+                models.Count == 1 &&
+                !parsed.UsedFallback &&
+                _providerSettingsController is not null;
+            if (passed)
+            {
+                GD.Print(
+                    "DesktopPet M5 provider smoke default Mock routing passed.");
+                GD.Print(
+                    "DesktopPet M5 provider smoke settings interface passed.");
+            }
+        }
+        catch (Exception exception)
+        {
+            GD.PrintErr(
+                $"DesktopPet M5 provider smoke failed safely. " +
+                $"Code: {exception.GetType().Name}.");
+        }
+
+        GD.Print(
+            passed
+                ? "DesktopPet M5 provider smoke diagnostics passed."
+                : "DesktopPet M5 provider smoke diagnostics failed.");
+        GetTree().Quit(passed ? 0 : 1);
+    }
+
+    private async void RunM5OllamaSmokeAsync()
+    {
+        GD.Print("DesktopPet M5 Ollama smoke diagnostics started.");
+        var passed = false;
+        try
+        {
+            var provider = _runtimeHost?.Services.GetService(
+                typeof(IModelProvider)) as IModelProvider;
+            if (
+                provider is null ||
+                provider.ProviderId != ProviderIds.Ollama ||
+                provider.SelectedModelId == "none"
+            )
+            {
+                GD.PrintErr(
+                    "DesktopPet M5 Ollama smoke configuration failed.");
+                GetTree().Quit(1);
+                return;
+            }
+
+            var health = await provider.CheckHealthAsync(
+                CancellationToken.None);
+            var models = await provider.ListModelsAsync(
+                CancellationToken.None);
+            var selectedModel = provider.SelectedModelId;
+            if (
+                !health.IsAvailable ||
+                !models.Any(
+                    model => string.Equals(
+                        model.Id,
+                        selectedModel,
+                        StringComparison.Ordinal))
+            )
+            {
+                GD.PrintErr(
+                    "DesktopPet M5 Ollama smoke model discovery failed.");
+                GetTree().Quit(1);
+                return;
+            }
+
+            GD.Print(
+                "DesktopPet M5 Ollama smoke model discovery passed.");
+            var response = await provider.GenerateAsync(
+                new ModelRequest(
+                    "请用一句简短中文确认本地模型连接正常。",
+                    []),
+                CancellationToken.None);
+            var parsed = new PetResponseParser().Parse(response.Content);
+            passed =
+                !parsed.UsedFallback &&
+                !string.IsNullOrWhiteSpace(parsed.Response.Reply);
+            if (passed)
+            {
+                GD.Print(
+                    "DesktopPet M5 Ollama smoke structured response passed.");
+            }
+        }
+        catch (ModelProviderException exception)
+        {
+            GD.PrintErr(
+                $"DesktopPet M5 Ollama smoke failed safely. " +
+                $"Status: {exception.StatusCode}.");
+        }
+        catch (Exception exception)
+        {
+            GD.PrintErr(
+                $"DesktopPet M5 Ollama smoke failed safely. " +
+                $"Code: {exception.GetType().Name}.");
+        }
+
+        GD.Print(
+            passed
+                ? "DesktopPet M5 Ollama smoke diagnostics passed."
+                : "DesktopPet M5 Ollama smoke diagnostics failed.");
+        GetTree().Quit(passed ? 0 : 1);
+    }
+
     private static string ResolveConfigurationDirectory()
     {
         var projectDirectory = ProjectSettings.GlobalizePath("res://");
@@ -387,6 +568,50 @@ public partial class Bootstrap : Node
 
         throw new DirectoryNotFoundException(
             "DesktopPet could not resolve a configuration base directory.");
+    }
+
+    private static ProviderSettings? ResolveProviderSettingsOverride(
+        IReadOnlyList<string> commandLineArguments)
+    {
+        if (
+            commandLineArguments.Contains(
+                "--m4-chat-smoke",
+                StringComparer.Ordinal) ||
+            commandLineArguments.Contains(
+                "--m5-provider-smoke",
+                StringComparer.Ordinal)
+        )
+        {
+            return ProviderSettings.CreateDefault();
+        }
+
+        const string ollamaSmokePrefix = "--m5-ollama-model=";
+        var modelArgument = commandLineArguments.FirstOrDefault(
+            argument => argument.StartsWith(
+                ollamaSmokePrefix,
+                StringComparison.Ordinal));
+        var ollamaSmokeRequested = commandLineArguments.Contains(
+            "--m5-ollama-smoke",
+            StringComparer.Ordinal);
+        if (modelArgument is null && !ollamaSmokeRequested)
+        {
+            return null;
+        }
+
+        var modelId = modelArgument is null
+            ? string.Empty
+            : modelArgument[ollamaSmokePrefix.Length..].Trim();
+
+        var defaults = ProviderSettings.CreateDefault();
+        return defaults with
+        {
+            ActiveProviderId = ProviderIds.Ollama,
+            RequestTimeoutSeconds = 180,
+            Ollama = defaults.Ollama with
+            {
+                ModelId = modelId,
+            },
+        };
     }
 
     private static LocalBehaviorSchedulerSettings ResolveBehaviorSchedulerSettings(

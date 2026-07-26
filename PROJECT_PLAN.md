@@ -3,7 +3,7 @@
 **项目代号：** DesktopPet  
 **目标平台：** Windows 11  
 **文档状态：** 可执行基线  
-**当前里程碑：** M0–M4 已完成；M5 尚未开始（2026-07-26）
+**当前里程碑：** M0–M5 已完成；M6 尚未开始（2026-07-26）
 **主要用途：** 作为 Codex 创建仓库、实现功能、编写测试和构建发布的统一依据  
 **架构原则：** 模块化单体、模型可插拔、本地行为主导、最小权限、默认保护隐私
 
@@ -1373,8 +1373,8 @@ pwsh ./scripts/package-portable.ps1
 M3 行为策略联动已经实现。Release 构建、134 项全量测试、Godot
 headless 冒烟、Windows 导出、公共 Portable 审计和 Windows 11 人工
 验收均已通过。长回复气泡在首次人工验收中发现的裁切问题已经通过
-动态高度与专用回归路径修复并复测通过。M5 真实 Provider、凭据、
-SQLite 与记忆均未开始。
+动态高度与专用回归路径修复并复测通过。M5 已在后续里程碑完成；
+SQLite 与记忆尚未开始。
 
 目标：
 
@@ -1394,6 +1394,13 @@ SQLite 与记忆均未开始。
 - 非法 JSON 不崩溃
 
 ### M5：配置、密钥与真实 Provider
+
+完成状态（2026-07-26）：M5 的默认 Mock、显式 Provider 路由、
+Windows Credential Manager、回环 Ollama、OpenAI-compatible、非流式
+请求、超时/取消、安全错误、设置 UI、自动化以及 `qwen3.5:9b` 本机
+Ollama 冒烟已经实现并通过。Windows 设置 UI、真实 Ollama 与 DeepSeek
+API 人工验收、气泡窗口修复复验、Windows 导出及 Portable 审计均已
+通过；无静默云端回退及 M6/M7 数据与记忆边界保持不变。
 
 目标：
 

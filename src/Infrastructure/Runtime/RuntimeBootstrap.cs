@@ -2,6 +2,7 @@ using DesktopPet.Application.Chat;
 using DesktopPet.Application.Windowing;
 using DesktopPet.Infrastructure.Chat;
 using DesktopPet.Infrastructure.Configuration;
+using DesktopPet.Infrastructure.Security;
 using DesktopPet.Infrastructure.Windowing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +13,9 @@ namespace DesktopPet.Infrastructure.Runtime;
 
 public static class RuntimeBootstrap
 {
-    public static RuntimeHost Create(string projectDirectory)
+    public static RuntimeHost Create(
+        string projectDirectory,
+        ProviderSettings? providerSettingsOverride = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
 
@@ -53,12 +56,49 @@ public static class RuntimeBootstrap
 
         try
         {
+            IProviderSettingsStore providerSettingsStore =
+                providerSettingsOverride is null
+                    ? new JsonProviderSettingsStore(
+                        RuntimePaths.GetProviderSettingsFilePath())
+                    : new InMemoryProviderSettingsStore(
+                        providerSettingsOverride);
+
             var services = new ServiceCollection()
                 .AddSingleton<IConfiguration>(configuration)
                 .AddSingleton(settings)
                 .AddSingleton<ILogger>(logger)
                 .AddSingleton<PetResponseParser>()
-                .AddSingleton<IModelProvider, MockProvider>()
+                .AddSingleton<IProviderSettingsStore>(
+                    providerSettingsStore)
+                .AddSingleton<ProviderSettingsService>()
+                .AddSingleton<IProviderCredentialStore,
+                    WindowsCredentialStore>()
+                .AddSingleton(
+                    new HttpClient(
+                        new SocketsHttpHandler
+                        {
+                            AutomaticDecompression =
+                                System.Net.DecompressionMethods.All,
+                            ConnectTimeout = TimeSpan.FromSeconds(10),
+                            PooledConnectionLifetime =
+                                TimeSpan.FromMinutes(5),
+                        })
+                    {
+                        Timeout = Timeout.InfiniteTimeSpan,
+                    })
+                .AddSingleton<MockProvider>()
+                .AddSingleton<OpenAICompatibleProvider>()
+                .AddSingleton<OllamaProvider>()
+                .AddSingleton<IRoutableModelProvider>(
+                    provider => provider.GetRequiredService<MockProvider>())
+                .AddSingleton<IRoutableModelProvider>(
+                    provider => provider.GetRequiredService<
+                        OpenAICompatibleProvider>())
+                .AddSingleton<IRoutableModelProvider>(
+                    provider => provider.GetRequiredService<OllamaProvider>())
+                .AddSingleton<ModelRouter>()
+                .AddSingleton<IModelProvider>(
+                    provider => provider.GetRequiredService<ModelRouter>())
                 .AddSingleton<ChatService>()
                 .AddSingleton<IWindowPlacementStore>(
                     new JsonWindowPlacementStore(
@@ -69,8 +109,10 @@ public static class RuntimeBootstrap
 
             logger.Information(
                 "DesktopPet runtime host initialized with non-sensitive configuration; " +
-                "local overrides present: {LocalOverridesPresent}.",
-                File.Exists(Path.Combine(projectDirectory, "appsettings.Local.json")));
+                "local overrides present: {LocalOverridesPresent}; " +
+                "provider settings override: {ProviderSettingsOverride}.",
+                File.Exists(Path.Combine(projectDirectory, "appsettings.Local.json")),
+                providerSettingsOverride is not null);
 
             return new RuntimeHost(configuration, settings, logger, services);
         }

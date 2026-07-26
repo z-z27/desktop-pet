@@ -56,6 +56,7 @@ Run these from the repository root:
     pwsh ./scripts/package-portable.ps1
     pwsh ./scripts/m3-behavior-smoke.ps1
     pwsh ./scripts/m4-chat-smoke.ps1
+    pwsh ./scripts/m5-provider-smoke.ps1
 
 For a Godot smoke load on a clean checkout, use GODOT_BIN when the executable does not have the short name godot:
 
@@ -91,3 +92,13 @@ M3 Windows-assisted acceptance uses:
 M4 Windows-assisted acceptance uses:
 
     pwsh ./scripts/run-m4-local.ps1
+
+M5 local-provider verification and Windows-assisted acceptance use:
+
+    pwsh ./scripts/m5-ollama-smoke.ps1 -Model qwen3.5:9b
+    pwsh ./scripts/run-m5-local.ps1
+
+The Ollama smoke is explicitly local and optional on machines without Ollama.
+DeepSeek/OpenAI-compatible acceptance must obtain its key only through the
+in-app Windows Credential Manager UI. Never pass a key through chat, a script
+argument, ordinary configuration, or an environment example.

@@ -57,5 +57,34 @@ public sealed class ChatInputException(string message)
 public sealed class ChatBusyException()
     : InvalidOperationException("A chat generation is already active.");
 
-public sealed class ChatGenerationException(Exception innerException)
-    : Exception("The model provider could not generate a safe response.", innerException);
+public sealed class ChatGenerationException : Exception
+{
+    public ChatGenerationException(Exception innerException)
+        : this(
+            innerException is ModelProviderException providerException
+                ? providerException.FailureKind
+                : ProviderFailureKind.Unknown,
+            innerException is ModelProviderException statusException
+                ? statusException.StatusCode
+                : "generation_failed",
+            innerException)
+    {
+    }
+
+    public ChatGenerationException(
+        ProviderFailureKind failureKind,
+        string statusCode,
+        Exception innerException)
+        : base(
+            "The model provider could not generate a safe response.",
+            innerException)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(statusCode);
+        FailureKind = failureKind;
+        StatusCode = statusCode;
+    }
+
+    public ProviderFailureKind FailureKind { get; }
+
+    public string StatusCode { get; }
+}

@@ -63,7 +63,7 @@ public sealed class M4ProjectConfigurationTests
     }
 
     [Fact]
-    public void M4InfrastructureContainsOnlyAnOfflineMockProvider()
+    public void M4OfflineMockProviderRemainsDeterministic()
     {
         var source = ReadRepositoryFile(
             "src",
@@ -79,15 +79,17 @@ public sealed class M4ProjectConfigurationTests
     }
 
     [Fact]
-    public void RuntimeRegistersChatServiceAgainstMockProvider()
+    public void RuntimeDefaultsTheChatServiceToMockThroughTheM5Router()
     {
         var repositoryRoot = RepositoryRoot;
-        using var host = RuntimeBootstrap.Create(repositoryRoot);
+        using var host = RuntimeBootstrap.Create(
+            repositoryRoot,
+            ProviderSettings.CreateDefault());
 
         var provider = host.Services.GetRequiredService<IModelProvider>();
         var service = host.Services.GetRequiredService<ChatService>();
 
-        Assert.IsType<MockProvider>(provider);
+        Assert.IsType<ModelRouter>(provider);
         Assert.Equal(MockProvider.Id, service.ProviderId);
     }
 
@@ -115,7 +117,17 @@ public sealed class M4ProjectConfigurationTests
         Assert.Contains("MouseButton.Right", shell);
         Assert.Contains("_isInteractivePoint(mouseButton.Position)", shell);
         Assert.Contains("ForceNative = true", controller);
-        Assert.Contains("BbcodeEnabled = false", controller);
+        Assert.DoesNotContain("Transient = true", controller);
+        Assert.Contains("new ScrollContainer", controller);
+        Assert.Contains("CreateMessageBubble", controller);
+        Assert.DoesNotContain("BbcodeEnabled = true", controller);
+        Assert.Contains("Title = \"DesktopPet\"", controller);
+        Assert.DoesNotContain(
+            "ShowBubble(\"思考中",
+            controller);
+        Assert.DoesNotContain(
+            "Text = fromUser ? \"你\" : \"桌宠\"",
+            controller);
         Assert.Contains("MaxLength = ChatService.MaximumInputLength", controller);
         Assert.Contains("CalculateBubbleHeight", controller);
         Assert.Contains("BubbleMaximumHeight", controller);

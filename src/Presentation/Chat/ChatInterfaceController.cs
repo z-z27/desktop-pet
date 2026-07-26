@@ -7,29 +7,39 @@ namespace DesktopPet.Presentation.Chat;
 public sealed partial class ChatInterfaceController : Node
 {
     private const int BubbleMaximumCharacters = 80;
-    private const int BubbleWindowWidth = 320;
-    private const int BubbleMinimumHeight = 72;
-    private const int BubbleMaximumHeight = 176;
-    private const int BubbleVerticalPadding = 26;
+    private const int BubbleWindowWidth = 340;
+    private const int BubbleMinimumHeight = 84;
+    private const int BubbleMaximumHeight = 188;
+    private const int BubbleTailHeight = 16;
+    private const int BubbleVerticalPadding = 42;
     private const int BubbleLineHeight = 24;
-    private const double BubbleLineCapacityUnits = 15d;
-    private static readonly Vector2I ChatWindowSize = new(520, 620);
+    private const double BubbleLineCapacityUnits = 17d;
+    private const float MessageBubbleMaximumWidth = 360f;
+    private static readonly Vector2I ChatWindowSize = new(560, 680);
 
     private ChatService? _chatService;
     private Func<bool>? _tryBeginGeneration;
     private Action<ChatTurnResult>? _generationCompleted;
     private Action? _generationCancelled;
     private Action? _generationFailed;
+    private Action? _openSettings;
     private Action<string>? _logInformation;
     private Action<string>? _logWarning;
 
     private Window? _chatWindow;
     private Window? _bubbleWindow;
-    private RichTextLabel? _transcript;
+    private PanelContainer? _bubblePanel;
+    private Polygon2D? _bubbleTailBorder;
+    private Polygon2D? _bubbleTailFill;
+    private ScrollContainer? _transcriptScroll;
+    private VBoxContainer? _messageList;
     private LineEdit? _input;
     private Button? _sendButton;
     private Button? _cancelButton;
     private Button? _clearButton;
+    private Button? _settingsButton;
+    private PanelContainer? _providerStatusPanel;
+    private Label? _providerStatusDot;
     private Label? _providerStatus;
     private Label? _bubbleLabel;
     private Godot.Timer? _bubbleTimer;
@@ -44,6 +54,7 @@ public sealed partial class ChatInterfaceController : Node
         Action<ChatTurnResult> generationCompleted,
         Action generationCancelled,
         Action generationFailed,
+        Action openSettings,
         Action<string> logInformation,
         Action<string> logWarning)
     {
@@ -63,6 +74,8 @@ public sealed partial class ChatInterfaceController : Node
             ?? throw new ArgumentNullException(nameof(generationCancelled));
         _generationFailed = generationFailed
             ?? throw new ArgumentNullException(nameof(generationFailed));
+        _openSettings = openSettings
+            ?? throw new ArgumentNullException(nameof(openSettings));
         _logInformation = logInformation
             ?? throw new ArgumentNullException(nameof(logInformation));
         _logWarning = logWarning
@@ -74,7 +87,14 @@ public sealed partial class ChatInterfaceController : Node
         _initialized = true;
         _ = RefreshProviderStatusAsync(_lifetimeCancellation.Token);
 
-        GD.Print("DesktopPet M4 chat interface loaded. Provider: mock.");
+        if (_chatService.ProviderId == ProviderIds.Mock)
+        {
+            GD.Print("DesktopPet M4 chat interface loaded. Provider: mock.");
+        }
+
+        GD.Print(
+            $"DesktopPet M5 chat interface loaded. " +
+            $"Provider: {_chatService.ProviderId}.");
     }
 
     public override void _Process(double delta)
@@ -123,6 +143,20 @@ public sealed partial class ChatInterfaceController : Node
     public void CancelGeneration()
     {
         _generationCancellation?.Cancel();
+    }
+
+    public void RefreshProviderStatus()
+    {
+        if (
+            !_initialized ||
+            _lifetimeCancellation?.IsCancellationRequested != false
+        )
+        {
+            return;
+        }
+
+        _ = RefreshProviderStatusAsync(
+            _lifetimeCancellation.Token);
     }
 
     public void SetPetWindowVisible(bool visible)
@@ -247,23 +281,25 @@ public sealed partial class ChatInterfaceController : Node
             MousePassthrough = true,
             Unfocusable = true,
             ForceNative = true,
-            Transient = true,
+            Transient = false,
         };
         AddChild(_bubbleWindow);
 
-        var panel = new PanelContainer();
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        panel.AddThemeStyleboxOverride(
+        _bubblePanel = new PanelContainer();
+        _bubblePanel.SetAnchorsAndOffsetsPreset(
+            Control.LayoutPreset.FullRect);
+        _bubblePanel.OffsetBottom = -BubbleTailHeight;
+        _bubblePanel.AddThemeStyleboxOverride(
             "panel",
             CreatePanelStyle(
-                new Color(0.10f, 0.12f, 0.16f, 0.96f),
-                new Color(0.42f, 0.74f, 0.96f, 1f),
-                14));
-        _bubbleWindow.AddChild(panel);
+                new Color(1f, 0.965f, 0.978f, 0.985f),
+                new Color(0.93f, 0.63f, 0.72f, 1f),
+                18));
+        _bubbleWindow.AddChild(_bubblePanel);
 
         var margin = new MarginContainer();
-        AddMargins(margin, 14, 10, 14, 10);
-        panel.AddChild(margin);
+        AddMargins(margin, 18, 12, 18, 12);
+        _bubblePanel.AddChild(margin);
 
         _bubbleLabel = new Label
         {
@@ -273,7 +309,37 @@ public sealed partial class ChatInterfaceController : Node
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         _bubbleLabel.AddThemeFontSizeOverride("font_size", 15);
+        _bubbleLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(0.22f, 0.20f, 0.27f));
         margin.AddChild(_bubbleLabel);
+
+        _bubbleTailBorder = new Polygon2D
+        {
+            Polygon =
+            [
+                new Vector2(0f, 0f),
+                new Vector2(34f, 0f),
+                new Vector2(17f, BubbleTailHeight),
+            ],
+            Color = new Color(0.93f, 0.63f, 0.72f, 1f),
+            ZIndex = 2,
+        };
+        _bubbleWindow.AddChild(_bubbleTailBorder);
+
+        _bubbleTailFill = new Polygon2D
+        {
+            Polygon =
+            [
+                new Vector2(2f, 0f),
+                new Vector2(32f, 0f),
+                new Vector2(17f, BubbleTailHeight - 3f),
+            ],
+            Color = new Color(1f, 0.965f, 0.978f, 1f),
+            ZIndex = 3,
+        };
+        _bubbleWindow.AddChild(_bubbleTailFill);
+        ApplyBubbleTailOrientation(pointsUp: false);
 
         _bubbleTimer = new Godot.Timer
         {
@@ -290,9 +356,9 @@ public sealed partial class ChatInterfaceController : Node
         {
             Name = "ChatWindow",
             Visible = false,
-            Title = "DesktopPet 聊天",
+            Title = "DesktopPet",
             Size = ChatWindowSize,
-            MinSize = new Vector2I(440, 520),
+            MinSize = new Vector2I(500, 560),
             Unresizable = false,
             Borderless = false,
             Transparent = false,
@@ -308,13 +374,13 @@ public sealed partial class ChatInterfaceController : Node
         background.AddThemeStyleboxOverride(
             "panel",
             CreatePanelStyle(
-                new Color(0.075f, 0.09f, 0.12f, 1f),
-                new Color(0.19f, 0.27f, 0.36f, 1f),
+                new Color(1f, 0.968f, 0.978f, 1f),
+                new Color(0.94f, 0.84f, 0.88f, 1f),
                 0));
         _chatWindow.AddChild(background);
 
         var outerMargin = new MarginContainer();
-        AddMargins(outerMargin, 18, 16, 18, 16);
+        AddMargins(outerMargin, 22, 18, 22, 18);
         background.AddChild(outerMargin);
 
         var layout = new VBoxContainer
@@ -322,57 +388,151 @@ public sealed partial class ChatInterfaceController : Node
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
         };
-        layout.AddThemeConstantOverride("separation", 10);
+        layout.AddThemeConstantOverride("separation", 12);
         outerMargin.AddChild(layout);
 
         var title = new Label
         {
-            Text = "DesktopPet · 本地 Mock 聊天",
+            Text = "和桌宠聊聊天",
         };
-        title.AddThemeFontSizeOverride("font_size", 22);
+        title.AddThemeFontSizeOverride("font_size", 24);
+        title.AddThemeColorOverride(
+            "font_color",
+            new Color(0.24f, 0.21f, 0.29f));
         layout.AddChild(title);
+
+        var subtitle = new Label
+        {
+            Text = "想说什么都可以，我会认真听。",
+        };
+        subtitle.AddThemeFontSizeOverride("font_size", 14);
+        subtitle.AddThemeColorOverride(
+            "font_color",
+            new Color(0.49f, 0.45f, 0.54f));
+        layout.AddChild(subtitle);
+
+        var providerStatusRow = new HBoxContainer();
+        layout.AddChild(providerStatusRow);
+
+        _providerStatusPanel = new PanelContainer();
+        _providerStatusPanel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(
+                new Color(0.91f, 0.97f, 0.95f, 1f),
+                new Color(0.71f, 0.87f, 0.81f, 1f),
+                12));
+        providerStatusRow.AddChild(_providerStatusPanel);
+
+        var statusMargin = new MarginContainer();
+        AddMargins(statusMargin, 11, 6, 12, 6);
+        _providerStatusPanel.AddChild(statusMargin);
+
+        var statusContent = new HBoxContainer();
+        statusContent.AddThemeConstantOverride("separation", 7);
+        statusMargin.AddChild(statusContent);
+
+        _providerStatusDot = new Label
+        {
+            Text = "●",
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _providerStatusDot.AddThemeFontSizeOverride("font_size", 11);
+        _providerStatusDot.AddThemeColorOverride(
+            "font_color",
+            new Color(0.33f, 0.65f, 0.52f));
+        statusContent.AddChild(_providerStatusDot);
 
         _providerStatus = new Label
         {
-            Text = "Provider: mock · 正在检查…",
+            Text = "正在确认模型状态…",
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        _providerStatus.AddThemeFontSizeOverride("font_size", 13);
         _providerStatus.AddThemeColorOverride(
             "font_color",
-            new Color(0.62f, 0.78f, 0.92f));
-        layout.AddChild(_providerStatus);
+            new Color(0.25f, 0.42f, 0.37f));
+        statusContent.AddChild(_providerStatus);
 
-        _transcript = new RichTextLabel
+        providerStatusRow.AddChild(
+            new Control
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            });
+
+        var conversationPanel = new PanelContainer
         {
-            BbcodeEnabled = false,
-            SelectionEnabled = true,
-            ContextMenuEnabled = true,
-            ScrollActive = true,
-            FitContent = false,
             CustomMinimumSize = new Vector2(0f, 390f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            Text = "还没有消息。输入内容后按 Enter 或点击“发送”。",
         };
-        _transcript.AddThemeFontSizeOverride("normal_font_size", 15);
-        layout.AddChild(_transcript);
+        conversationPanel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(
+                new Color(1f, 1f, 1f, 0.96f),
+                new Color(0.93f, 0.86f, 0.90f, 1f),
+                18));
+        layout.AddChild(conversationPanel);
+
+        var conversationMargin = new MarginContainer();
+        AddMargins(conversationMargin, 12, 14, 12, 14);
+        conversationPanel.AddChild(conversationMargin);
+
+        _transcriptScroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
+        conversationMargin.AddChild(_transcriptScroll);
+
+        _messageList = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+        };
+        _messageList.AddThemeConstantOverride("separation", 12);
+        _transcriptScroll.AddChild(_messageList);
+        RenderMessages();
+
+        var composerPanel = new PanelContainer();
+        composerPanel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(
+                new Color(1f, 1f, 1f, 1f),
+                new Color(0.91f, 0.82f, 0.87f, 1f),
+                15));
+        layout.AddChild(composerPanel);
+
+        var composerMargin = new MarginContainer();
+        AddMargins(composerMargin, 10, 9, 10, 9);
+        composerPanel.AddChild(composerMargin);
 
         var inputRow = new HBoxContainer();
         inputRow.AddThemeConstantOverride("separation", 8);
-        layout.AddChild(inputRow);
+        composerMargin.AddChild(inputRow);
 
         _input = new LineEdit
         {
-            PlaceholderText = "输入消息…",
+            PlaceholderText = "想和我说些什么？",
             MaxLength = ChatService.MaximumInputLength,
+            CustomMinimumSize = new Vector2(0f, 42f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
+        ApplyLineEditStyle(_input);
         _input.TextSubmitted += OnInputSubmitted;
         inputRow.AddChild(_input);
 
         _sendButton = new Button
         {
             Text = "发送",
+            CustomMinimumSize = new Vector2(74f, 42f),
         };
+        ApplyButtonStyle(
+            _sendButton,
+            new Color(0.94f, 0.55f, 0.68f),
+            new Color(0.97f, 0.62f, 0.73f),
+            Colors.White);
         _sendButton.Pressed += OnSendPressed;
         inputRow.AddChild(_sendButton);
 
@@ -380,7 +540,14 @@ public sealed partial class ChatInterfaceController : Node
         {
             Text = "取消",
             Disabled = true,
+            Visible = false,
+            CustomMinimumSize = new Vector2(74f, 42f),
         };
+        ApplyButtonStyle(
+            _cancelButton,
+            new Color(0.82f, 0.84f, 0.91f),
+            new Color(0.75f, 0.78f, 0.87f),
+            new Color(0.30f, 0.31f, 0.39f));
         _cancelButton.Pressed += CancelGeneration;
         inputRow.AddChild(_cancelButton);
 
@@ -390,21 +557,32 @@ public sealed partial class ChatInterfaceController : Node
 
         _clearButton = new Button
         {
-            Text = "清空本轮记录",
+            Text = "清空对话",
         };
+        ApplyQuietButtonStyle(_clearButton);
         _clearButton.Pressed += OnClearPressed;
         footer.AddChild(_clearButton);
 
+        _settingsButton = new Button
+        {
+            Text = "模型设置",
+        };
+        ApplyQuietButtonStyle(_settingsButton);
+        _settingsButton.Pressed += () => _openSettings?.Invoke();
+        footer.AddChild(_settingsButton);
+
         var hint = new Label
         {
-            Text =
-                "特殊测试：测试非法响应、取消测试、测试错误、测试长回复。",
+            Text = "对话只保留在本次运行中",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        hint.AddThemeFontSizeOverride("font_size", 12);
         hint.AddThemeColorOverride(
             "font_color",
-            new Color(0.66f, 0.69f, 0.74f));
+            new Color(0.57f, 0.53f, 0.60f));
         footer.AddChild(hint);
     }
 
@@ -453,7 +631,8 @@ public sealed partial class ChatInterfaceController : Node
             CancellationTokenSource.CreateLinkedTokenSource(
                 _lifetimeCancellation?.Token ?? CancellationToken.None);
         SetGenerating(true);
-        ShowBubble("思考中…", autoHideSeconds: null);
+        _bubbleTimer?.Stop();
+        HideBubble();
 
         try
         {
@@ -495,11 +674,17 @@ public sealed partial class ChatInterfaceController : Node
             if (_initialized)
             {
                 RenderMessages();
-                ShowBubble("回复失败，请稍后重试。", 4d);
+                var statusCode =
+                    exception is ChatGenerationException generationException
+                        ? generationException.StatusCode
+                        : exception.GetType().Name;
+                ShowBubble(
+                    FriendlyGenerationFailure(statusCode),
+                    4d);
                 _generationFailed();
                 _logWarning?.Invoke(
                     $"M4 chat generation failed safely; " +
-                    $"code={exception.GetType().Name}.");
+                    $"status={statusCode}.");
                 GD.Print("DesktopPet M4 chat generation failed safely.");
             }
         }
@@ -510,6 +695,7 @@ public sealed partial class ChatInterfaceController : Node
             if (_initialized)
             {
                 SetGenerating(false);
+                RefreshProviderStatus();
             }
         }
     }
@@ -528,9 +714,11 @@ public sealed partial class ChatInterfaceController : Node
                 cancellationToken);
             if (_initialized && _providerStatus is not null)
             {
-                _providerStatus.Text =
-                    $"Provider: {snapshot.ProviderId} · " +
-                    $"{snapshot.StatusCode} · 模型: {snapshot.ModelId}";
+                ApplyProviderStatus(
+                    snapshot.ProviderId,
+                    snapshot.ModelId,
+                    snapshot.IsAvailable,
+                    snapshot.StatusCode);
             }
         }
         catch (OperationCanceledException)
@@ -541,7 +729,11 @@ public sealed partial class ChatInterfaceController : Node
         {
             if (_initialized && _providerStatus is not null)
             {
-                _providerStatus.Text = "Provider: mock · 状态不可用";
+                ApplyProviderStatus(
+                    _chatService.ProviderId,
+                    string.Empty,
+                    isAvailable: false,
+                    statusCode: "status_unavailable");
             }
 
             _logWarning?.Invoke(
@@ -552,31 +744,253 @@ public sealed partial class ChatInterfaceController : Node
 
     private void RenderMessages()
     {
-        if (_chatService is null || _transcript is null)
+        if (_chatService is null || _messageList is null)
         {
             return;
+        }
+
+        foreach (var child in _messageList.GetChildren())
+        {
+            _messageList.RemoveChild(child);
+            child.QueueFree();
         }
 
         var messages = _chatService.Messages;
         if (messages.Count == 0)
         {
-            _transcript.Text =
-                "还没有消息。输入内容后按 Enter 或点击“发送”。";
+            _messageList.AddChild(CreateEmptyConversationState());
             return;
         }
 
-        var builder = new StringBuilder();
         foreach (var message in messages)
         {
-            builder.AppendLine(
-                message.Role == ChatMessageRole.User
-                    ? "你"
-                    : "桌宠");
-            builder.AppendLine(message.Content);
-            builder.AppendLine();
+            _messageList.AddChild(CreateMessageRow(message));
         }
 
-        _transcript.Text = builder.ToString().TrimEnd();
+        Callable.From(ScrollTranscriptToBottom).CallDeferred();
+    }
+
+    private static Control CreateEmptyConversationState()
+    {
+        var panel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        panel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(
+                new Color(1f, 0.975f, 0.985f, 1f),
+                new Color(0.96f, 0.87f, 0.91f, 1f),
+                15));
+
+        var margin = new MarginContainer();
+        AddMargins(margin, 18, 22, 18, 22);
+        panel.AddChild(margin);
+
+        var content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 6);
+        margin.AddChild(content);
+
+        var heart = new Label
+        {
+            Text = "♡",
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        heart.AddThemeFontSizeOverride("font_size", 26);
+        heart.AddThemeColorOverride(
+            "font_color",
+            new Color(0.91f, 0.55f, 0.68f));
+        content.AddChild(heart);
+
+        var title = new Label
+        {
+            Text = "今天想聊些什么？",
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        title.AddThemeFontSizeOverride("font_size", 16);
+        title.AddThemeColorOverride(
+            "font_color",
+            new Color(0.30f, 0.27f, 0.35f));
+        content.AddChild(title);
+
+        var hint = new Label
+        {
+            Text = "输入一句话，按 Enter 或点击“发送”就可以开始。",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        hint.AddThemeFontSizeOverride("font_size", 13);
+        hint.AddThemeColorOverride(
+            "font_color",
+            new Color(0.57f, 0.52f, 0.61f));
+        content.AddChild(hint);
+        return panel;
+    }
+
+    private static Control CreateMessageRow(ChatMessage message)
+    {
+        var fromUser = message.Role == ChatMessageRole.User;
+        var row = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        row.AddThemeConstantOverride("separation", 18);
+
+        var spacer = new Control
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        var bubble = CreateMessageBubble(message, fromUser);
+        if (fromUser)
+        {
+            row.AddChild(spacer);
+            row.AddChild(bubble);
+        }
+        else
+        {
+            row.AddChild(bubble);
+            row.AddChild(spacer);
+        }
+
+        return row;
+    }
+
+    private static Control CreateMessageBubble(
+        ChatMessage message,
+        bool fromUser)
+    {
+        var bubbleWidth = EstimateMessageBubbleWidth(message.Content);
+        var panel = new PanelContainer
+        {
+            CustomMinimumSize = new Vector2(bubbleWidth, 0f),
+        };
+        panel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(
+                fromUser
+                    ? new Color(1f, 0.91f, 0.94f, 1f)
+                    : new Color(0.92f, 0.96f, 1f, 1f),
+                fromUser
+                    ? new Color(0.96f, 0.74f, 0.82f, 1f)
+                    : new Color(0.73f, 0.84f, 0.94f, 1f),
+                16));
+
+        var margin = new MarginContainer();
+        AddMargins(margin, 14, 10, 14, 12);
+        panel.AddChild(margin);
+
+        var messageLabel = new Label
+        {
+            Text = message.Content,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(bubbleWidth - 28f, 0f),
+        };
+        messageLabel.AddThemeFontSizeOverride("font_size", 15);
+        messageLabel.AddThemeColorOverride(
+            "font_color",
+            new Color(0.24f, 0.22f, 0.29f));
+        margin.AddChild(messageLabel);
+        return panel;
+    }
+
+    private static float EstimateMessageBubbleWidth(string text)
+    {
+        var units = 0d;
+        foreach (var rune in text.EnumerateRunes().Take(42))
+        {
+            units += rune.Value switch
+            {
+                ' ' => 0.35d,
+                <= 0x7f => 0.58d,
+                > 0xffff => 2d,
+                _ => 1d,
+            };
+        }
+
+        return Math.Clamp(
+            96f + ((float)units * 8.6f),
+            174f,
+            MessageBubbleMaximumWidth);
+    }
+
+    private void ScrollTranscriptToBottom()
+    {
+        if (_transcriptScroll is null)
+        {
+            return;
+        }
+
+        _transcriptScroll.ScrollVertical =
+            checked((int)_transcriptScroll.GetVScrollBar().MaxValue);
+    }
+
+    private void ApplyProviderStatus(
+        string providerId,
+        string modelId,
+        bool isAvailable,
+        string statusCode)
+    {
+        if (
+            _providerStatus is null ||
+            _providerStatusDot is null ||
+            _providerStatusPanel is null
+        )
+        {
+            return;
+        }
+
+        var mode = providerId switch
+        {
+            ProviderIds.Mock => "离线陪伴",
+            ProviderIds.Ollama => "本地模型",
+            ProviderIds.OpenAICompatible => "云端模型",
+            _ => "模型",
+        };
+        var selectedModel = string.IsNullOrWhiteSpace(modelId)
+            ? "尚未选择"
+            : modelId.Trim();
+        _providerStatus.Text = isAvailable
+            ? $"{mode} · {selectedModel}"
+            : $"{mode}暂不可用 · {FriendlyProviderStatus(statusCode)}";
+        _providerStatus.TooltipText =
+            $"{providerId} · {statusCode} · {selectedModel}";
+
+        var fill = isAvailable
+            ? new Color(0.91f, 0.97f, 0.95f, 1f)
+            : new Color(1f, 0.93f, 0.94f, 1f);
+        var border = isAvailable
+            ? new Color(0.71f, 0.87f, 0.81f, 1f)
+            : new Color(0.94f, 0.72f, 0.76f, 1f);
+        var accent = isAvailable
+            ? new Color(0.33f, 0.65f, 0.52f)
+            : new Color(0.82f, 0.39f, 0.48f);
+        _providerStatusPanel.AddThemeStyleboxOverride(
+            "panel",
+            CreatePanelStyle(fill, border, 12));
+        _providerStatusDot.AddThemeColorOverride(
+            "font_color",
+            accent);
+        _providerStatus.AddThemeColorOverride(
+            "font_color",
+            isAvailable
+                ? new Color(0.25f, 0.42f, 0.37f)
+                : new Color(0.55f, 0.28f, 0.34f));
+    }
+
+    private static string FriendlyProviderStatus(string statusCode)
+    {
+        return statusCode switch
+        {
+            "cloud_consent_required" => "等待云端授权",
+            "credential_missing" => "需要保存 API Key",
+            "authentication_failed" => "API Key 无效",
+            "model_not_selected" => "尚未选择模型",
+            "provider_unreachable" => "无法连接服务",
+            "request_timeout" => "连接超时",
+            "rate_limited" => "服务暂时繁忙",
+            "status_unavailable" => "状态检查失败",
+            _ => "请检查模型设置",
+        };
     }
 
     private void SetGenerating(bool generating)
@@ -585,16 +999,47 @@ public sealed partial class ChatInterfaceController : Node
             _input is null ||
             _sendButton is null ||
             _cancelButton is null ||
-            _clearButton is null
+            _clearButton is null ||
+            _settingsButton is null
         )
         {
             return;
         }
 
         _input.Editable = !generating;
+        _input.PlaceholderText = generating
+            ? "正在认真想怎么回答你…"
+            : "想和我说些什么？";
         _sendButton.Disabled = generating;
+        _sendButton.Visible = !generating;
         _cancelButton.Disabled = !generating;
+        _cancelButton.Visible = generating;
         _clearButton.Disabled = generating;
+        _settingsButton.Disabled = generating;
+    }
+
+    private static string FriendlyGenerationFailure(string statusCode)
+    {
+        return statusCode switch
+        {
+            "cloud_consent_required" =>
+                "请先在模型设置中确认云端数据发送。",
+            "credential_missing" =>
+                "请先在模型设置中保存 API Key。",
+            "authentication_failed" =>
+                "API Key 无效或权限不足。",
+            "model_not_selected" =>
+                "请先在模型设置中选择模型。",
+            "provider_unreachable" =>
+                "当前模型服务无法连接。",
+            "request_timeout" =>
+                "模型回复超时，请稍后重试。",
+            "rate_limited" =>
+                "模型服务暂时限流，请稍后重试。",
+            "invalid_provider_response" or "response_too_large" =>
+                "模型返回了无法安全处理的内容。",
+            _ => "回复失败，请检查模型设置后重试。",
+        };
     }
 
     private void OnClearPressed()
@@ -672,6 +1117,7 @@ public sealed partial class ChatInterfaceController : Node
             usable.Size.Y < bubbleSize.Y
         )
         {
+            ApplyBubbleTailOrientation(pointsUp: false);
             _bubbleWindow.Position = mainWindow.Position;
             return;
         }
@@ -680,9 +1126,11 @@ public sealed partial class ChatInterfaceController : Node
             mainWindow.Position.X +
             ((mainWindow.Size.X - bubbleSize.X) / 2);
         var y = mainWindow.Position.Y - bubbleSize.Y - 8;
+        var pointsUp = false;
         if (y < usable.Position.Y)
         {
             y = mainWindow.Position.Y + mainWindow.Size.Y + 8;
+            pointsUp = true;
         }
 
         x = Math.Clamp(
@@ -693,7 +1141,62 @@ public sealed partial class ChatInterfaceController : Node
             y,
             usable.Position.Y,
             usable.End.Y - bubbleSize.Y);
+        ApplyBubbleTailOrientation(pointsUp);
         _bubbleWindow.Position = new Vector2I(x, y);
+    }
+
+    private void ApplyBubbleTailOrientation(bool pointsUp)
+    {
+        if (
+            _bubbleWindow is null ||
+            _bubblePanel is null ||
+            _bubbleTailBorder is null ||
+            _bubbleTailFill is null
+        )
+        {
+            return;
+        }
+
+        _bubblePanel.OffsetTop = pointsUp ? BubbleTailHeight : 0;
+        _bubblePanel.OffsetBottom = pointsUp ? 0 : -BubbleTailHeight;
+        var tailY = pointsUp
+            ? 0f
+            : _bubbleWindow.Size.Y - BubbleTailHeight;
+        var tailPosition = new Vector2(
+            (BubbleWindowWidth - 34f) / 2f,
+            tailY);
+        _bubbleTailBorder.Position = tailPosition;
+        _bubbleTailFill.Position = tailPosition;
+
+        if (pointsUp)
+        {
+            _bubbleTailBorder.Polygon =
+            [
+                new Vector2(0f, BubbleTailHeight),
+                new Vector2(34f, BubbleTailHeight),
+                new Vector2(17f, 0f),
+            ];
+            _bubbleTailFill.Polygon =
+            [
+                new Vector2(2f, BubbleTailHeight),
+                new Vector2(32f, BubbleTailHeight),
+                new Vector2(17f, 3f),
+            ];
+            return;
+        }
+
+        _bubbleTailBorder.Polygon =
+        [
+            new Vector2(0f, 0f),
+            new Vector2(34f, 0f),
+            new Vector2(17f, BubbleTailHeight),
+        ];
+        _bubbleTailFill.Polygon =
+        [
+            new Vector2(2f, 0f),
+            new Vector2(32f, 0f),
+            new Vector2(17f, BubbleTailHeight - 3f),
+        ];
     }
 
     private static string PrepareBubbleText(string text)
@@ -816,6 +1319,80 @@ public sealed partial class ChatInterfaceController : Node
             CornerRadiusBottomRight = radius,
             CornerRadiusBottomLeft = radius,
         };
+    }
+
+    private static void ApplyLineEditStyle(LineEdit lineEdit)
+    {
+        lineEdit.AddThemeStyleboxOverride(
+            "normal",
+            CreatePanelStyle(
+                new Color(1f, 0.985f, 0.99f, 1f),
+                new Color(0.91f, 0.84f, 0.88f, 1f),
+                11));
+        lineEdit.AddThemeStyleboxOverride(
+            "focus",
+            CreatePanelStyle(
+                new Color(1f, 1f, 1f, 1f),
+                new Color(0.94f, 0.55f, 0.68f, 1f),
+                11));
+        lineEdit.AddThemeColorOverride(
+            "font_color",
+            new Color(0.24f, 0.22f, 0.29f));
+        lineEdit.AddThemeColorOverride(
+            "font_placeholder_color",
+            new Color(0.60f, 0.55f, 0.63f, 0.86f));
+        lineEdit.AddThemeColorOverride(
+            "caret_color",
+            new Color(0.89f, 0.42f, 0.59f));
+        lineEdit.AddThemeFontSizeOverride("font_size", 15);
+    }
+
+    private static void ApplyButtonStyle(
+        Button button,
+        Color background,
+        Color hover,
+        Color text)
+    {
+        button.AddThemeStyleboxOverride(
+            "normal",
+            CreatePanelStyle(background, background, 11));
+        button.AddThemeStyleboxOverride(
+            "hover",
+            CreatePanelStyle(hover, hover, 11));
+        button.AddThemeStyleboxOverride(
+            "pressed",
+            CreatePanelStyle(background, hover, 11));
+        button.AddThemeStyleboxOverride(
+            "disabled",
+            CreatePanelStyle(
+                new Color(
+                    background.R,
+                    background.G,
+                    background.B,
+                    0.48f),
+                new Color(
+                    background.R,
+                    background.G,
+                    background.B,
+                    0.20f),
+                11));
+        button.AddThemeColorOverride("font_color", text);
+        button.AddThemeColorOverride("font_hover_color", text);
+        button.AddThemeColorOverride("font_pressed_color", text);
+        button.AddThemeColorOverride(
+            "font_disabled_color",
+            new Color(text.R, text.G, text.B, 0.60f));
+        button.AddThemeFontSizeOverride("font_size", 14);
+    }
+
+    private static void ApplyQuietButtonStyle(Button button)
+    {
+        button.CustomMinimumSize = new Vector2(96f, 34f);
+        ApplyButtonStyle(
+            button,
+            new Color(1f, 1f, 1f, 0.72f),
+            new Color(1f, 0.91f, 0.94f, 1f),
+            new Color(0.47f, 0.38f, 0.47f));
     }
 
     private static void AddMargins(

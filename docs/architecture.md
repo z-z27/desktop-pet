@@ -126,6 +126,44 @@ Only validated `Mood` and a small high-level `PetBehavior` allowlist enter
 provide coordinates, Live2D parameter IDs, Motion/Expression names, file
 operations, storage operations, or system capabilities.
 
+## M5 real Provider and credential boundary
+
+[ADR-009](decisions/ADR-009-m5-provider-routing-and-credentials.md) retains the
+M4 chat/parser boundary and replaces the fixed Provider registration with an
+Application-owned router:
+
+```text
+Presentation settings/chat
+        ↓
+Application ProviderSettingsService → ModelRouter
+        ↓ explicit selection only
+Infrastructure Mock | Ollama | OpenAI-compatible
+        ↓ untrusted text
+M4 PetResponseParser → M3 BehaviorService → ActionPolicy
+```
+
+Application owns immutable settings, endpoint validation, credential/settings
+contracts, safe failure categories, timeout policy, and the no-fallback router.
+It contains no Godot, HTTP, Windows API, Serilog, database, or Live2D
+dependency.
+
+Infrastructure atomically stores only non-sensitive JSON, uses Windows Generic
+Credentials for the API key, and contains the bounded non-streaming HTTP
+implementations. Ollama is loopback-only. A non-loopback OpenAI-compatible
+endpoint requires HTTPS, and the router blocks it without explicit persisted
+cloud-data consent. Generation is not retried and local failure cannot select
+Mock or cloud implicitly.
+
+The system instruction asks for the M4 `pet-response` 1.0 JSON contract and
+same-language concise text. Ollama thinking is disabled; reasoning traces are
+not accepted as reply content. Provider response bodies, credentials, and
+complete prompts are never logged. The settings UI disables changes while a
+generation is active.
+
+Provider settings persist independently from chat. The transcript remains
+bounded and process-local; SQLite, persisted messages, and long-term memory
+remain M6/M7 work.
+
 ## M1 window boundary
 
 `DesktopWindowShell` translates Godot display/window values into Application pixel geometry. Application computes normalized state and safe positions without referencing Godot and owns the window-visibility contract. Infrastructure supplies `JsonWindowPlacementStore` and the Windows main-window visibility adapter. Domain remains unaware of windows, files, displays, Godot, and Windows APIs.

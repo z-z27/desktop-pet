@@ -84,8 +84,24 @@ executable plan and boundary are frozen in
 - [x] Add automated and Godot smoke verification.
 - [x] Complete [M4 Windows 11 manual acceptance](docs/windows-11-m4-chat-acceptance.md).
 
-## M5 and later
+## M5 — Real providers, settings, and credentials
 
-Not started. Real providers, credentials, SQLite, memory, onboarding,
-productization, and release-candidate work remain governed by PROJECT_PLAN.md
-and must be delivered in separate milestones.
+Status: complete. Implementation, 162 automated tests, offline Godot smoke,
+real `qwen3.5:9b` Ollama smoke, Windows UI, DeepSeek, export, Portable audit,
+and final bubble-window re-acceptance passed on 2026-07-26. Scope and security
+boundaries are frozen in
+[docs/m5-implementation-plan.md](docs/m5-implementation-plan.md) and ADR-009.
+
+- [x] Add versioned non-sensitive Provider settings and `ModelRouter`.
+- [x] Add Windows Credential Manager storage without secret logging.
+- [x] Add a loopback-only Ollama provider.
+- [x] Add a generic HTTPS OpenAI-compatible provider.
+- [x] Add Provider settings, model refresh, health, and credential UI.
+- [x] Add deterministic HTTP, credential, router, and architecture tests.
+- [x] Add offline Godot and explicit local Ollama smoke verification.
+- [x] Complete Windows 11 DeepSeek and Ollama manual acceptance.
+
+## M6 and later
+
+Not started. SQLite, memory, onboarding, productization, and release-candidate
+work remain governed by PROJECT_PLAN.md and must be delivered separately.

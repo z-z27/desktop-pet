@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://desktop-pet.local/schemas/provider-settings.schema.json",
+  "title": "DesktopPet provider settings 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "activeProviderId",
+    "requestTimeoutSeconds",
+    "cloudDataConsent",
+    "openAICompatible",
+    "ollama"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "activeProviderId": {
+      "enum": [
+        "mock",
+        "openai-compatible",
+        "ollama"
+      ]
+    },
+    "requestTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 300
+    },
+    "cloudDataConsent": {
+      "type": "boolean"
+    },
+    "openAICompatible": {
+      "$ref": "#/$defs/openAICompatibleEndpoint"
+    },
+    "ollama": {
+      "$ref": "#/$defs/ollamaEndpoint"
+    }
+  },
+  "$defs": {
+    "openAICompatibleEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseUrl",
+        "modelId",
+        "credentialReference"
+      ],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "modelId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "credentialReference": {
+          "const": "DesktopPet/OpenAICompatible/default"
+        }
+      }
+    },
+    "ollamaEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseUrl",
+        "modelId",
+        "credentialReference"
+      ],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "modelId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "credentialReference": {
+          "const": ""
+        }
+      }
+    }
+  }
+}

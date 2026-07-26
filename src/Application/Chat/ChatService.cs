@@ -40,12 +40,11 @@ public sealed class ChatService
         CancellationToken cancellationToken)
     {
         var health = await _provider.CheckHealthAsync(cancellationToken);
-        var models = await _provider.ListModelsAsync(cancellationToken);
         return new ChatProviderSnapshot(
             _provider.ProviderId,
             health.IsAvailable,
             health.StatusCode,
-            models.FirstOrDefault()?.Id ?? "none");
+            _provider.SelectedModelId);
     }
 
     public async Task<ChatTurnResult> SendAsync(

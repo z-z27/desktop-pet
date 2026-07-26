@@ -1,8 +1,8 @@
 # DesktopPet
 
-DesktopPet is a Windows 11 AI desktop-pet project built with Godot 4.7 .NET and .NET 10. M0 through M4 are complete. M5 real-Provider and credential work has not started.
+DesktopPet is a Windows 11 AI desktop-pet project built with Godot 4.7 .NET and .NET 10. M0 through M5 are complete. M5 automated, local Ollama, DeepSeek, Windows UI, export, and Portable acceptance passed on 2026-07-26.
 
-M1 automated verification passed on 2026-07-17. M2 completed local engineering and Windows 11 acceptance on 2026-07-24 with the pinned Live2D runtime, validated manifest, Presentation adapter, Idle/blink/breath/look/mouth channels, precise HitAreas, click feedback, locomotion, fall/land states, fallback handling, lifecycle stress, resource measurements, DPI, sleep/resume, and a private local-use-only Release Portable. M3 adds framework-independent mood, energy and affinity state, behavior priority/interruption rules, and low-frequency local behavior without AI. M4 adds bounded process-local chat, an offline MockProvider, safe response parsing, dynamically sized bounded bubbles and a native Godot chat UI; its automated, export, Portable, and Windows 11 acceptance passed on 2026-07-26. Real network providers, credentials, databases and memory remain unimplemented.
+M1 automated verification passed on 2026-07-17. M2 completed local engineering and Windows 11 acceptance on 2026-07-24 with the pinned Live2D runtime, validated manifest, Presentation adapter, Idle/blink/breath/look/mouth channels, precise HitAreas, click feedback, locomotion, fall/land states, fallback handling, lifecycle stress, resource measurements, DPI, sleep/resume, and a private local-use-only Release Portable. M3 adds framework-independent mood, energy and affinity state, behavior priority/interruption rules, and low-frequency local behavior without AI. M4 adds bounded process-local chat, an offline MockProvider, safe response parsing, dynamically sized bounded bubbles and a native Godot chat UI; its automated, export, Portable, and Windows 11 acceptance passed on 2026-07-26. M5 adds explicit Mock/Ollama/OpenAI-compatible routing, local model discovery and chat, cloud consent, safe HTTP error mapping, non-sensitive settings, and Windows Credential Manager integration; both `qwen3.5:9b` through Ollama and DeepSeek were manually accepted. Databases and memory remain unimplemented.
 
 ## Frozen toolchain
 
@@ -39,6 +39,10 @@ Additional prerequisites apply only when M2 native Live2D work begins:
 - User-downloaded Cubism SDK for Native 5-r.5 outside the repository
 - A user-supplied, licensed Live2D model outside the repository
 
+Ollama is optional and needed only for M5 local-model verification. The first
+accepted local target is the already installed `qwen3.5:9b`; ordinary build,
+tests, export, and offline smoke do not require Ollama.
+
 Godot does not strictly have to be on PATH. If it is stored elsewhere, set GODOT_BIN to the console executable for the current terminal. Adding the containing directory to the current user PATH is convenient for repeated development.
 
 ## Common commands
@@ -72,6 +76,19 @@ M4 offline chat verification:
 
     pwsh ./scripts/m4-chat-smoke.ps1
     pwsh ./scripts/run-m4-local.ps1
+
+M5 Provider verification:
+
+    pwsh ./scripts/m5-provider-smoke.ps1
+    pwsh ./scripts/m5-ollama-smoke.ps1 -Model qwen3.5:9b
+    pwsh ./scripts/run-m5-local.ps1
+
+The first command is completely offline and forces an in-memory Mock setting.
+The second talks only to `http://127.0.0.1:11434` and never changes the user's
+saved Provider settings. DeepSeek is verified manually through the in-app
+settings window; never pass an API key on the command line or place one in this
+repository. See
+[docs/windows-11-m5-ai-provider-acceptance.md](docs/windows-11-m5-ai-provider-acceptance.md).
 
 `live2d-smoke.ps1` first performs a headless C# build, then opens a real render
 window for roughly three seconds and closes it automatically. This visible phase
@@ -113,7 +130,7 @@ The first command prepares the Debug C# assembly and Godot script metadata on a 
 | src/Application | Local behavior orchestration, scheduler, and pure window policy |
 | src/Infrastructure | Configuration, logging, composition, JSON placement, and isolated Windows visibility adapter |
 | src/Presentation | Godot bootstrap, Windows desktop-window shell, and Presentation-owned Live2D visual boundary |
-| tests/DesktopPet.Tests | M0–M4 state, policy, chat, parser, provider, window, Live2D-boundary, packaging, and architecture tests |
+| tests/DesktopPet.Tests | M0–M5 state, policy, chat, routing, HTTP, credential, window, Live2D-boundary, packaging, and architecture tests |
 | assets | Reserved resource hierarchy |
 | schemas | Reserved JSON Schema hierarchy |
 | docs | Architecture and engineering decisions |
@@ -172,11 +189,35 @@ name Live2D Motions, move the window, execute actions, access the system, or
 write memory. Chat content is neither persisted nor logged by default and is
 cleared when the process exits.
 
+M5 replaces the fixed composition-time Provider with an Application-owned
+`ModelRouter`. Mock remains the default. Users can explicitly choose a
+loopback-only Ollama service or an OpenAI-compatible endpoint; local failure
+never triggers a cloud request or another Provider. Generation is
+non-streaming, cancellation-aware, response-size bounded, and protected by a
+5–300 second Router timeout. Thinking-capable Ollama models are requested with
+thinking disabled so reasoning traces are neither shown nor logged.
+
+Provider settings are available from the tray (`Model Settings`) and the chat
+window. A non-loopback OpenAI-compatible endpoint must use HTTPS, and cloud
+chat is blocked until the user explicitly accepts that the current input and
+up to 20 recent process-local messages will be sent to the selected service.
+API keys are saved as Windows Generic Credentials, never read back into the
+UI, and never placed in JSON, logs, command arguments, exports, or Portable
+packages. Provider output remains untrusted and still passes through the M4
+parser and M3 policy.
+
 Window placement is stored as non-sensitive JSON at:
 
     %LOCALAPPDATA%\DesktopPet\config\window-placement.json
 
 The stored coordinates are normalized against the display's usable area. Missing, malformed, disconnected-display, or off-screen placement falls back to the primary display's bottom-right usable area.
+
+M5 non-sensitive Provider settings are stored separately at:
+
+    %LOCALAPPDATA%\DesktopPet\config\provider-settings.json
+
+This file contains only settings and a fixed credential reference. The secret
+itself remains in Windows Credential Manager.
 
 ## M2 stability measurements
 

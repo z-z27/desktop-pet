@@ -1,4 +1,4 @@
-# Testing strategy through M4
+# Testing strategy through M5
 
 M0 and M1 use one xUnit v3 project for engineering and window-policy tests, a strict Godot headless smoke script, and an exported-executable smoke check.
 
@@ -152,3 +152,26 @@ On 2026-07-26, the user completed the Windows 11 M4 checklist. The first pass
 found fixed-height clipping on long reply bubbles. The bubble now uses a
 bounded dynamic height and rune-safe summary truncation; the dedicated
 `测试长回复` smoke path and user retest both passed.
+## M5 Provider verification
+
+M5 keeps the ordinary suite deterministic and offline:
+
+- settings validation covers HTTPS, loopback, length, schema and atomic JSON;
+- `ModelRouter` tests explicit selection, no cloud without consent, no
+  fallback, cancellation, model selection and timeout mapping;
+- HTTP tests use fake handlers for OpenAI-compatible and Ollama payloads,
+  response parsing, authentication mapping and thinking-disabled structured
+  output;
+- the Windows credential test creates a unique Generic Credential and deletes
+  it in `finally`;
+- project tests enforce module boundaries, non-sensitive configuration, UI
+  entry points and separate offline/local-network scripts;
+- `m5-provider-smoke.ps1` forces in-memory Mock settings and never contacts a
+  network;
+- `m5-ollama-smoke.ps1` explicitly contacts only
+  `http://127.0.0.1:11434` with a caller-supplied installed model ID.
+
+DeepSeek credentials and billing cannot be exercised by CI. The user saves the
+key through the application and follows
+`docs/windows-11-m5-ai-provider-acceptance.md`. No test deletes, skips, or
+weakens an existing M0–M4 check.
