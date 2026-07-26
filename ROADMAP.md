@@ -55,6 +55,37 @@ Status: complete for private local use. Automated, native, packaging, fallback, 
 - [x] Measure visible and hidden CPU/GPU/memory behavior.
 - [x] Complete [M2 Windows 11 Live2D acceptance](docs/windows-11-m2-live2d-acceptance.md).
 
-## M3 and later
+## M3 — Domain state and local behavior
 
-Not started. Domain behavior, chat, model providers, SQLite, memory, onboarding, productization, and release-candidate work remain governed by PROJECT_PLAN.md and must be delivered in separate milestones. Accepting the Live2D route does not authorize AI, SQLite, memory, or later-milestone implementation during M2.
+Status: complete; implementation, automated verification, Godot behavior smoke, and Windows 11 manual acceptance passed on 2026-07-24, including the focused re-acceptance after removing no-reason random locomotion.
+
+- [x] Add dependency-free Mood, Energy, Affinity and runtime interaction state.
+- [x] Add the frozen behavior priority and interruption policy.
+- [x] Make dragging interrupt conversation and protect landing from random behavior.
+- [x] Add a bounded, low-frequency and deterministic-testable non-locomotion idle scheduler.
+- [x] Reject RandomIdle walking at the Domain policy boundary while preserving direct-interaction movement.
+- [x] Add active energy use, sleeping recovery, automatic sleep and wake rules.
+- [x] Connect accepted high-level behavior to the existing Presentation boundary.
+- [x] Pause ordinary behavior while hidden and prevent stale movement completion.
+- [x] Add unit, architecture and Godot behavior-smoke coverage.
+- [x] Complete [M3 Windows 11 manual acceptance](docs/windows-11-m3-behavior-acceptance.md), including the focused no-random-locomotion re-check.
+
+## M4 — Chat UI and MockProvider
+
+Status: complete. Implementation, automated verification, Windows export,
+Portable audit, and Windows 11 manual acceptance passed on 2026-07-26. The
+executable plan and boundary are frozen in
+[docs/m4-implementation-plan.md](docs/m4-implementation-plan.md) and ADR-008.
+
+- [x] Add the provider contract, bounded response parser and ChatService.
+- [x] Add an offline MockProvider with deterministic normal, fallback and cancellation paths.
+- [x] Add the pet bubble and complete process-local chat window.
+- [x] Connect validated emotion and high-level behavior through M3 policy.
+- [x] Add automated and Godot smoke verification.
+- [x] Complete [M4 Windows 11 manual acceptance](docs/windows-11-m4-chat-acceptance.md).
+
+## M5 and later
+
+Not started. Real providers, credentials, SQLite, memory, onboarding,
+productization, and release-candidate work remain governed by PROJECT_PLAN.md
+and must be delivered in separate milestones.

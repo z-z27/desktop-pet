@@ -1,4 +1,4 @@
-# Testing strategy through M2-D and remaining M2 gates
+# Testing strategy through M4
 
 M0 and M1 use one xUnit v3 project for engineering and window-policy tests, a strict Godot headless smoke script, and an exported-executable smoke check.
 
@@ -67,12 +67,7 @@ M2-B through M2-D automated tests additionally cover:
 
 The local real-model smoke additionally proves the selected manifest resolves 6 Motion mappings, 3 Expression mappings, and all 5 model HitAreas while retaining the complete visible model.
 
-Remaining M2 tests must cover:
-
-- Release Windows export contains the intended Release DLL and starts successfully;
-- the complete public/local asset audit.
-
-The local M2 closeout harness now covers:
+The completed local M2 closeout harness covers:
 
 - ten in-process model unload/reload cycles and ten native hide/show cycles;
 - full visual-tree pause/resume and clean process shutdown without ERROR,
@@ -97,3 +92,63 @@ resource comparison, Windows sleep/resume recovery, and per-monitor checks at
 100%, 125%, and 150% scaling. The DPI runs recorded a 320×320 physical window
 at 96, 120, and 144 DPI, with the rendered model visually confirmed clear and
 unclipped.
+
+## M3 domain and local behavior verification
+
+M3 automated tests cover:
+
+- bounded Mood, Energy and Affinity state transitions;
+- deterministic click, drag and conversation effects;
+- the frozen behavior priority and interruption order;
+- landing protection, hidden-state suspension and chat/sleep exclusion;
+- dragging interrupting conversation without allowing stale behavior completion;
+- low-frequency cursor-observation scheduling whose injectable random source changes timing but never selects locomotion or emotional reactions;
+- scheduler and Domain-policy rejection of RandomIdle left/right movement while direct-interaction movement remains permitted;
+- active energy consumption, sleeping recovery and automatic sleep/wake intent;
+- timed, external and persistent behavior completion;
+- Domain independence from Godot, Live2D, SQLite, Serilog and HTTP;
+- Presentation mapping only validated high-level behavior to the existing M2 boundary.
+
+`m3-behavior-smoke.ps1` uses a Debug-only fast scheduler and fixed Godot delta
+to prove that real main-scene behaviors start and complete without errors or
+leak markers. Normal and Release runs keep the 12–28 second idle interval.
+Windows 11 acceptance additionally confirms that repeated idle cycles do not
+move the window, direct-interaction movement still works, and drag
+interruption, hidden pause/resume, M2 interaction regression and clean exit
+remain intact.
+
+## M4 offline chat verification
+
+M4 unit and architecture tests cover:
+
+- Provider contract construction and offline MockProvider health/model data;
+- normal structured responses, plain-text fallback, synthetic failure and
+  cancellation;
+- bounded input, Provider history, transcript, raw output and reply lengths;
+- one in-flight generation, cancellation without an assistant message, safe
+  error mapping and clearing rules;
+- full JSON parsing, first valid object extraction, invalid-field defaults and
+  ignoring actions, memory candidates and animation hints;
+- the Application chat boundary remaining independent of Godot, HTTP,
+  Serilog, SQLite and Live2D;
+- validated conversation feedback entering M3 policy while window movement
+  and lifecycle behavior remain rejected;
+- Godot scene wiring, native chat UI entry points, offline-only composition and
+  the presence of the Chinese Windows 11 checklist.
+
+`m4-chat-smoke.ps1` runs the real Godot main scene headlessly and exercises
+normal JSON, plain-text fallback, cancellation, safe Provider failure, repeat
+chat interruption, behavior completion and clean shutdown. It rejects engine
+errors, ObjectDB/RID leak markers, and known complete test-message content in
+captured output.
+
+Windows 11 visual and interaction acceptance follows
+[windows-11-m4-chat-acceptance.md](windows-11-m4-chat-acceptance.md). Headless
+testing cannot prove native child-window focus, tray UX, bubble placement,
+multi-monitor positioning, visual readability, drag-to-cancel UX, or absence
+of regressions in the user-supplied Live2D model.
+
+On 2026-07-26, the user completed the Windows 11 M4 checklist. The first pass
+found fixed-height clipping on long reply bubbles. The bubble now uses a
+bounded dynamic height and rune-safe summary truncation; the dedicated
+`测试长回复` smoke path and user retest both passed.

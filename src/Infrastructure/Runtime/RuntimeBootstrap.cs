@@ -1,4 +1,6 @@
+using DesktopPet.Application.Chat;
 using DesktopPet.Application.Windowing;
+using DesktopPet.Infrastructure.Chat;
 using DesktopPet.Infrastructure.Configuration;
 using DesktopPet.Infrastructure.Windowing;
 using Microsoft.Extensions.Configuration;
@@ -55,6 +57,9 @@ public static class RuntimeBootstrap
                 .AddSingleton<IConfiguration>(configuration)
                 .AddSingleton(settings)
                 .AddSingleton<ILogger>(logger)
+                .AddSingleton<PetResponseParser>()
+                .AddSingleton<IModelProvider, MockProvider>()
+                .AddSingleton<ChatService>()
                 .AddSingleton<IWindowPlacementStore>(
                     new JsonWindowPlacementStore(
                         RuntimePaths.GetWindowPlacementFilePath()))

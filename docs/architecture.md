@@ -59,6 +59,73 @@ scenes/bootstrap/Main.tscn instantiates the Bootstrap C# node. The node creates 
 
 In editor runs, configuration resolves from res://. In exported builds where res:// cannot be mapped to a physical directory, the bootstrap uses the executable directory, where the Portable package places appsettings.json.
 
+## M3 domain behavior boundary
+
+[ADR-007](decisions/ADR-007-domain-state-and-local-behavior.md) introduces a
+dependency-free `PetRuntimeState` and `ActionPolicy` in Domain. Application owns
+the low-frequency `LocalBehaviorScheduler` and `BehaviorService`; all random
+selection is injectable and emits only a high-level `BehaviorIntent`.
+
+```text
+Domain PetRuntimeState + ActionPolicy
+                    ↑
+Application BehaviorService + scheduler
+                    ↓
+Presentation Bootstrap
+          ↙                         ↘
+DesktopWindowShell             PetVisualController
+```
+
+Presentation reports user drag, click, locomotion, and visibility transitions
+to the service. Accepted visual behavior is mapped locally to the M2 adapter,
+while accepted walking continues through the taskbar-aware locomotion
+controller. The scheduler never selects window locomotion for `RandomIdle`, and
+Domain rejects such an intent even if another caller constructs it. Walking is
+therefore reserved for direct interaction or a future contextual high-level
+intent that has passed `ActionPolicy`; no layer receives arbitrary AI-provided
+coordinates. Hiding the main window pauses both the M2 visual tree and the M3
+ordinary behavior clock. The Debug-only fast-behavior switch exists solely for
+bounded smoke and manual acceptance; Release uses the normal low-frequency
+timing.
+
+M3 state is intentionally process-local. The M3 boundary itself introduces no
+Provider, network request, credential, database, memory record, or chat UI.
+
+## M4 chat and offline Provider boundary
+
+[ADR-008](decisions/ADR-008-m4-chat-and-mock-provider.md) adds an offline,
+bounded chat loop without changing the M2 visual ownership or allowing
+Provider output to bypass M3 policy.
+
+```text
+Presentation ChatInterfaceController
+                 ↓
+Application ChatService → PetResponseParser
+                 ↓               ↓
+      Application IModelProvider  validated PetResponse
+                 ↑               ↓
+Infrastructure MockProvider   BehaviorService → ActionPolicy
+```
+
+Application owns the Provider contract, a single-in-flight `ChatService`, and
+the response parser. Input is limited to 2,000 UTF-16 characters; the in-memory
+transcript is limited to 40 messages; no more than 20 earlier messages are
+passed to a Provider; raw output is limited to 16,384 characters; and displayed
+replies are limited to 2,000 characters. Cancellation crosses the complete
+call chain and never creates a partial assistant message.
+
+Infrastructure implements only the deterministic, offline `MockProvider`.
+There is no M4 HTTP client, credential source, cloud fallback, database, or
+chat persistence. Presentation creates the native Godot bubble and chat window,
+renders plain text with BBCode disabled, and logs only bounded metadata such as
+Provider ID, fallback state, behavior name, and sanitized error type.
+
+`actions`, `memory_candidates`, and `animation_hint` are intentionally ignored.
+Only validated `Mood` and a small high-level `PetBehavior` allowlist enter
+`BehaviorService`; `ActionPolicy` remains authoritative. A response cannot
+provide coordinates, Live2D parameter IDs, Motion/Expression names, file
+operations, storage operations, or system capabilities.
+
 ## M1 window boundary
 
 `DesktopWindowShell` translates Godot display/window values into Application pixel geometry. Application computes normalized state and safe positions without referencing Godot and owns the window-visibility contract. Infrastructure supplies `JsonWindowPlacementStore` and the Windows main-window visibility adapter. Domain remains unaware of windows, files, displays, Godot, and Windows APIs.

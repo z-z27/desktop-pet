@@ -5,9 +5,10 @@ namespace DesktopPet.Presentation.Windowing;
 
 internal sealed class DesktopWindowShell : IDisposable
 {
-    private const int ShowMenuId = 1;
-    private const int HideMenuId = 2;
-    private const int ExitMenuId = 3;
+    private const int OpenChatMenuId = 1;
+    private const int ShowMenuId = 2;
+    private const int HideMenuId = 3;
+    private const int ExitMenuId = 4;
     private const int FallbackMargin = 24;
     private const double TopologyPollIntervalSeconds = 1d;
 
@@ -19,6 +20,8 @@ internal sealed class DesktopWindowShell : IDisposable
     private readonly IWindowVisibilityController _windowVisibilityController;
     private readonly Func<Vector2, bool> _isInteractivePoint;
     private readonly Action<Vector2> _onClicked;
+    private readonly Action _onOpenChatRequested;
+    private readonly Action<DragReleaseAction> _onDragReleased;
     private readonly Action<LocomotionPhase> _onLocomotionPhaseChanged;
     private readonly Action<string> _logInformation;
     private readonly Action<string> _logWarning;
@@ -48,6 +51,8 @@ internal sealed class DesktopWindowShell : IDisposable
         IWindowVisibilityController windowVisibilityController,
         Func<Vector2, bool> isInteractivePoint,
         Action<Vector2> onClicked,
+        Action onOpenChatRequested,
+        Action<DragReleaseAction> onDragReleased,
         Action<LocomotionPhase> onLocomotionPhaseChanged,
         Action<string> logInformation,
         Action<string> logWarning)
@@ -64,6 +69,10 @@ internal sealed class DesktopWindowShell : IDisposable
         _isInteractivePoint = isInteractivePoint
             ?? throw new ArgumentNullException(nameof(isInteractivePoint));
         _onClicked = onClicked ?? throw new ArgumentNullException(nameof(onClicked));
+        _onOpenChatRequested = onOpenChatRequested
+            ?? throw new ArgumentNullException(nameof(onOpenChatRequested));
+        _onDragReleased = onDragReleased
+            ?? throw new ArgumentNullException(nameof(onDragReleased));
         _onLocomotionPhaseChanged = onLocomotionPhaseChanged
             ?? throw new ArgumentNullException(nameof(onLocomotionPhaseChanged));
         _logInformation = logInformation
@@ -170,10 +179,25 @@ internal sealed class DesktopWindowShell : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (
             inputEvent is not InputEventMouseButton mouseButton ||
-            mouseButton.ButtonIndex != MouseButton.Left ||
             !mouseButton.Pressed ||
             _dragging
         )
+        {
+            return false;
+        }
+
+        if (mouseButton.ButtonIndex == MouseButton.Right)
+        {
+            if (!_isInteractivePoint(mouseButton.Position))
+            {
+                return false;
+            }
+
+            _onOpenChatRequested();
+            return true;
+        }
+
+        if (mouseButton.ButtonIndex != MouseButton.Left)
         {
             return false;
         }
@@ -242,6 +266,7 @@ internal sealed class DesktopWindowShell : IDisposable
                 movement,
                 _locomotionSettings.ClickMovementThresholdPixels,
                 Input.IsKeyPressed(Key.Shift));
+            _onDragReleased(releaseAction);
             switch (releaseAction)
             {
                 case DragReleaseAction.Click:
@@ -299,8 +324,9 @@ internal sealed class DesktopWindowShell : IDisposable
         EnsureVisibleAndBounded(saveWhenMoved: true);
     }
 
-    private bool TryStartWalk(HorizontalDirection direction)
+    public bool TryStartWalk(HorizontalDirection direction)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var screens = ReadScreens();
         var currentScreen = FindScreenContainingWindowCenter(screens);
         if (currentScreen is null)
@@ -319,6 +345,13 @@ internal sealed class DesktopWindowShell : IDisposable
         }
 
         return started;
+    }
+
+    public void CancelLocomotion()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _locomotionController.Cancel();
+        ReportLocomotionPhase(LocomotionPhase.Idle);
     }
 
     private void StartFallFromCurrentPosition()
@@ -414,6 +447,8 @@ internal sealed class DesktopWindowShell : IDisposable
     private void ConfigureTray()
     {
         _trayMenu.Clear();
+        _trayMenu.AddItem("Open Chat", OpenChatMenuId);
+        _trayMenu.AddSeparator();
         _trayMenu.AddItem("Show DesktopPet", ShowMenuId);
         _trayMenu.AddItem("Hide DesktopPet", HideMenuId);
         _trayMenu.AddSeparator();
@@ -482,6 +517,9 @@ internal sealed class DesktopWindowShell : IDisposable
     {
         switch (id)
         {
+            case OpenChatMenuId:
+                _onOpenChatRequested();
+                break;
             case ShowMenuId:
                 _ = ShowWindow();
                 break;

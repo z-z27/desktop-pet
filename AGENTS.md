@@ -54,6 +54,8 @@ Run these from the repository root:
     pwsh ./scripts/godot-smoke.ps1
     pwsh ./scripts/export-windows.ps1
     pwsh ./scripts/package-portable.ps1
+    pwsh ./scripts/m3-behavior-smoke.ps1
+    pwsh ./scripts/m4-chat-smoke.ps1
 
 For a Godot smoke load on a clean checkout, use GODOT_BIN when the executable does not have the short name godot:
 
@@ -81,3 +83,11 @@ Windows-assisted M2 acceptance additionally uses:
 
 The local runtime addon and appsettings.Local.json must remain ignored. Ordinary
 public build, smoke, export, and packaging must still pass without them.
+
+M3 Windows-assisted acceptance uses:
+
+    pwsh ./scripts/run-m3-local.ps1
+
+M4 Windows-assisted acceptance uses:
+
+    pwsh ./scripts/run-m4-local.ps1

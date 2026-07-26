@@ -1,5 +1,6 @@
 using DesktopPet.Infrastructure.Configuration;
 using DesktopPet.Application.Windowing;
+using DesktopPet.Domain.Behaviors;
 using DesktopPet.Presentation.Visuals.Live2D;
 using Godot;
 
@@ -237,35 +238,75 @@ internal sealed class PetVisualController : IDisposable
     public void ApplyLocomotionPhase(LocomotionPhase phase)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ApplyBehavior(
+            phase switch
+            {
+                LocomotionPhase.Idle => PetBehavior.Idle,
+                LocomotionPhase.Dragging => PetBehavior.Dragged,
+                LocomotionPhase.WalkingLeft => PetBehavior.WalkLeft,
+                LocomotionPhase.WalkingRight => PetBehavior.WalkRight,
+                LocomotionPhase.Falling => PetBehavior.Fall,
+                LocomotionPhase.Landing => PetBehavior.Land,
+                _ => throw new ArgumentOutOfRangeException(nameof(phase)),
+            });
+    }
+
+    public void ApplyBehavior(PetBehavior behavior)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_live2DAdapter is null)
         {
             return;
         }
 
-        switch (phase)
+        switch (behavior)
         {
-            case LocomotionPhase.Idle:
+            case PetBehavior.Idle:
+            case PetBehavior.WakeUp:
+            case PetBehavior.ErrorRecovery:
+            case PetBehavior.Shutdown:
                 _live2DAdapter.PlayAction(Live2DVisualAction.Idle);
                 break;
-            case LocomotionPhase.Dragging:
+            case PetBehavior.Blink:
+                // Eye blink already runs as a bounded Live2D auto effect.
+                break;
+            case PetBehavior.LookAtCursor:
+            case PetBehavior.Thinking:
+                _live2DAdapter.PlayAction(Live2DVisualAction.LookAtCursor);
+                break;
+            case PetBehavior.Talk:
+            case PetBehavior.Comfort:
+                _live2DAdapter.PlayAction(Live2DVisualAction.Talk);
+                break;
+            case PetBehavior.Happy:
+            case PetBehavior.Celebrate:
+                _live2DAdapter.PlayAction(Live2DVisualAction.Happy);
+                break;
+            case PetBehavior.Sad:
+                _live2DAdapter.PlayAction(Live2DVisualAction.Sad);
+                break;
+            case PetBehavior.Sleep:
+                _live2DAdapter.PlayAction(Live2DVisualAction.Sleep);
+                break;
+            case PetBehavior.Dragged:
                 _live2DAdapter.PlayAction(Live2DVisualAction.Dragged);
                 break;
-            case LocomotionPhase.WalkingLeft:
+            case PetBehavior.WalkLeft:
                 _live2DAdapter.SetFacing(faceLeft: true);
                 _live2DAdapter.PlayAction(Live2DVisualAction.WalkLeft);
                 break;
-            case LocomotionPhase.WalkingRight:
+            case PetBehavior.WalkRight:
                 _live2DAdapter.SetFacing(faceLeft: false);
                 _live2DAdapter.PlayAction(Live2DVisualAction.WalkRight);
                 break;
-            case LocomotionPhase.Falling:
+            case PetBehavior.Fall:
                 _live2DAdapter.PlayAction(Live2DVisualAction.Fall);
                 break;
-            case LocomotionPhase.Landing:
+            case PetBehavior.Land:
                 _live2DAdapter.PlayAction(Live2DVisualAction.Land);
                 break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(phase));
+                throw new ArgumentOutOfRangeException(nameof(behavior));
         }
     }
 

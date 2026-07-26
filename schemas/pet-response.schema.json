@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://desktop-pet.local/schemas/pet-response.schema.json",
+  "title": "DesktopPet response protocol 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "reply",
+    "emotion",
+    "behavior_intent",
+    "actions",
+    "memory_candidates"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "reply": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "emotion": {
+      "enum": [
+        "neutral",
+        "happy",
+        "sad",
+        "curious",
+        "tired",
+        "concerned"
+      ]
+    },
+    "behavior_intent": {
+      "enum": [
+        "idle",
+        "talk",
+        "celebrate",
+        "comfort",
+        "encourage",
+        "sleep",
+        "wake_up",
+        "none"
+      ]
+    },
+    "animation_hint": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "memory_candidates": {
+      "type": "array",
+      "maxItems": 0
+    }
+  }
+}

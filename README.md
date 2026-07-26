@@ -1,8 +1,8 @@
 # DesktopPet
 
-DesktopPet is a Windows 11 AI desktop-pet project built with Godot 4.7 .NET and .NET 10. M0 and M1 are complete. M1 implements the Windows transparent desktop-pet shell: a transparent borderless always-on-top window, native dragging, a click-through transparent region, a system-tray menu, safe close behavior, taskbar-aware display bounds, and normalized position persistence.
+DesktopPet is a Windows 11 AI desktop-pet project built with Godot 4.7 .NET and .NET 10. M0 through M4 are complete. M5 real-Provider and credential work has not started.
 
-M1 automated verification passed on 2026-07-17. M2 completed local engineering and Windows 11 acceptance on 2026-07-24 with the pinned Live2D runtime, validated manifest, Presentation adapter, Idle/blink/breath/look/mouth channels, precise HitAreas, click feedback, locomotion, fall/land states, fallback handling, lifecycle stress, resource measurements, DPI, sleep/resume, and a private local-use-only Release Portable. AI providers, databases, memory, random behavior scheduling, and M3 product behavior are not implemented.
+M1 automated verification passed on 2026-07-17. M2 completed local engineering and Windows 11 acceptance on 2026-07-24 with the pinned Live2D runtime, validated manifest, Presentation adapter, Idle/blink/breath/look/mouth channels, precise HitAreas, click feedback, locomotion, fall/land states, fallback handling, lifecycle stress, resource measurements, DPI, sleep/resume, and a private local-use-only Release Portable. M3 adds framework-independent mood, energy and affinity state, behavior priority/interruption rules, and low-frequency local behavior without AI. M4 adds bounded process-local chat, an offline MockProvider, safe response parsing, dynamically sized bounded bubbles and a native Godot chat UI; its automated, export, Portable, and Windows 11 acceptance passed on 2026-07-26. Real network providers, credentials, databases and memory remain unimplemented.
 
 ## Frozen toolchain
 
@@ -63,6 +63,16 @@ Local-only M2 Live2D commands:
     pwsh ./scripts/live2d-dpi-check.ps1 -ExpectedScalePercent 150
     pwsh ./scripts/live2d-sleep-resume.ps1
 
+M3 behavior verification:
+
+    pwsh ./scripts/m3-behavior-smoke.ps1
+    pwsh ./scripts/run-m3-local.ps1
+
+M4 offline chat verification:
+
+    pwsh ./scripts/m4-chat-smoke.ps1
+    pwsh ./scripts/run-m4-local.ps1
+
 `live2d-smoke.ps1` first performs a headless C# build, then opens a real render
 window for roughly three seconds and closes it automatically. This visible phase
 is required because native mesh/rendering lifetime failures are not reliably
@@ -99,11 +109,11 @@ The first command prepares the Debug C# assembly and Godot script metadata on a 
 | --- | --- |
 | DesktopPet.csproj | Godot C# presentation host |
 | scenes/bootstrap/Main.tscn | M1 transparent shell scene and static placeholder |
-| src/Domain | Dependency-free domain module |
-| src/Application | Application module plus pure window-placement policy |
+| src/Domain | Dependency-free pet state, behavior rules, and policy module |
+| src/Application | Local behavior orchestration, scheduler, and pure window policy |
 | src/Infrastructure | Configuration, logging, composition, JSON placement, and isolated Windows visibility adapter |
 | src/Presentation | Godot bootstrap, Windows desktop-window shell, and Presentation-owned Live2D visual boundary |
-| tests/DesktopPet.Tests | M0/M1 coverage plus M2 model-package, manifest, mapping, locomotion, path, asset-isolation, and architecture tests |
+| tests/DesktopPet.Tests | M0–M4 state, policy, chat, parser, provider, window, Live2D-boundary, packaging, and architecture tests |
 | assets | Reserved resource hierarchy |
 | schemas | Reserved JSON Schema hierarchy |
 | docs | Architecture and engineering decisions |
@@ -123,7 +133,7 @@ GitHub Actions runs locked restore, Release build, tests, and strict Godot headl
 
 The public export contains the static M1 placeholder. It does not contain GDCubism, Cubism Core, official sample models, personal character assets, or the local model manifest. A Git-ignored local development run may show a user-supplied model, but the normal export preset and Portable audit exclude that local addon and its model.
 
-## Runtime behavior through M2-D
+## Runtime behavior through M4
 
 The main window is fixed at 320 × 320 pixels. It displays the static placeholder by default and replaces it with a validated local Live2D model only when the ignored local configuration, external `pet.manifest.json`, and native addon are available. Live2D interaction uses the model's current HitArea mesh triangles: a short single click plays the mapped Motion/Expression, a double-click on the left or right half starts a bounded horizontal walk, and ordinary drag-release keeps the chosen position. Hold `Shift` while releasing a real drag to start the taskbar-aware fall/land sequence. Cursor position drives the mapped head and eye parameters. Models without walk/fall/land Motions keep moving the window and explicitly fall back to neutral Idle.
 
@@ -136,6 +146,31 @@ into Godot's disabled process mode and Presentation stops cursor/parameter
 updates. Showing the window restores processing and restarts neutral Idle. This
 keeps hidden Motion, Physics, blink, breath, and look work from continuing in
 the background.
+
+M3 adds a framework-independent runtime state and a low-frequency local
+scheduler. While visible and free, it evaluates once per second after a random
+12–28 second idle delay and may briefly observe the cursor without AI. The
+random value controls only when that observation occurs; it does not select
+locomotion or an unexplained emotional reaction. `RandomIdle` is forbidden from
+starting `WalkLeft` or `WalkRight` both at selection time and at the Domain
+policy boundary. Horizontal movement remains available for direct interaction,
+such as double-clicking a side of the pet, and for future contextual high-level
+intents that pass the same policy.
+Dragging has higher priority than ordinary or conversation behavior; landing
+is protected from random interruption. Hidden time does not consume/recover
+energy or advance ordinary behavior. Mood, energy and affinity are
+process-local until the M6 persistence milestone.
+
+M4 adds a separate native chat window opened by right-clicking a valid pet
+HitArea or selecting `Open Chat` from the tray. The fixed offline
+`MockProvider` supports normal, fallback, cancellation, and safe-error paths
+without network access or credentials. One generation may run at a time;
+input, Provider history, raw responses, replies, and process-local message
+history are bounded. Provider output is parsed as untrusted data and can submit
+only validated mood and high-level behavior through the M3 policy. It cannot
+name Live2D Motions, move the window, execute actions, access the system, or
+write memory. Chat content is neither persisted nor logged by default and is
+cleared when the process exits.
 
 Window placement is stored as non-sensitive JSON at:
 
